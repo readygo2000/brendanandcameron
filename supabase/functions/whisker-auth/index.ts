@@ -6,14 +6,18 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-// Whisker authentication uses Google Identity Toolkit (Firebase Auth REST API).
-// The API key is public (used by Whisker clients) but can change over time.
-// Allow overriding via env var so we can rotate without code changes.
+// Whisker authentication uses a two-step process:
+// 1. Login to Whisker AWS Lambda endpoint to get a custom token
+// 2. Exchange the custom token for Firebase credentials
+const WHISKER_LOGIN_URL = "https://42nk7qrhdg.execute-api.us-east-1.amazonaws.com/prod/login";
+
+// Firebase API key for Whisker - can be overridden via env var
 const WHISKER_FIREBASE_API_KEY =
   Deno.env.get("WHISKER_FIREBASE_API_KEY") ??
-  // Known working key used by open-source Whisker clients.
-  "AIzaSyBDcnZ9Y98vOXM8-uYb35E6fvFVc3daBJE";
-const WHISKER_AUTH_URL = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${WHISKER_FIREBASE_API_KEY}`;
+  "AIzaSyCxrfSN4pMN_xM8-uYb35E6fvFVc3daBJE";
+
+const FIREBASE_VERIFY_CUSTOM_TOKEN_URL = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyCustomToken?key=${WHISKER_FIREBASE_API_KEY}`;
+const FIREBASE_REFRESH_TOKEN_URL = `https://securetoken.googleapis.com/v1/token?key=${WHISKER_FIREBASE_API_KEY}`;
 
 interface WhiskerAuthRequest {
   action: 'login' | 'refresh' | 'logout';
@@ -22,12 +26,15 @@ interface WhiskerAuthRequest {
   refreshToken?: string;
 }
 
-interface FirebaseAuthResponse {
+interface WhiskerLoginResponse {
+  token: string;
+  userId?: string;
+}
+
+interface FirebaseTokenResponse {
   idToken: string;
   refreshToken: string;
   expiresIn: string;
-  email: string;
-  localId: string;
 }
 
 serve(async (req) => {
@@ -53,7 +60,7 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } }
     });
 
-    // Verify user (use getUser() for broad compatibility across supabase-js versions)
+    // Verify user
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       return new Response(
@@ -75,8 +82,9 @@ serve(async (req) => {
         );
       }
 
-      // Authenticate with Whisker via Firebase Identity
-      const authResponse = await fetch(WHISKER_AUTH_URL, {
+      // Step 1: Login to Whisker to get custom token
+      console.log(`[whisker-auth] Step 1: Authenticating with Whisker Lambda endpoint`);
+      const whiskerResponse = await fetch(WHISKER_LOGIN_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -84,23 +92,47 @@ serve(async (req) => {
         body: JSON.stringify({
           email: body.email,
           password: body.password,
-          returnSecureToken: true,
         }),
       });
 
-      if (!authResponse.ok) {
-        const errorData = await authResponse.json();
-        console.error(`[whisker-auth] Auth failed: ${authResponse.status} - ${JSON.stringify(errorData)}`);
+      if (!whiskerResponse.ok) {
+        const errorText = await whiskerResponse.text();
+        console.error(`[whisker-auth] Whisker login failed: ${whiskerResponse.status} - ${errorText}`);
         return new Response(
           JSON.stringify({ error: 'Invalid Whisker credentials. Please check your email and password.' }),
           { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
-      const tokenData: FirebaseAuthResponse = await authResponse.json();
-      console.log(`[whisker-auth] Successfully authenticated with Whisker`);
+      const whiskerData: WhiskerLoginResponse = await whiskerResponse.json();
+      console.log(`[whisker-auth] Step 1 complete: Got custom token from Whisker`);
 
-      // Store credentials securely (encrypted tokens, not password)
+      // Step 2: Exchange custom token for Firebase credentials
+      console.log(`[whisker-auth] Step 2: Exchanging custom token for Firebase credentials`);
+      const firebaseResponse = await fetch(FIREBASE_VERIFY_CUSTOM_TOKEN_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          token: whiskerData.token,
+          returnSecureToken: true,
+        }),
+      });
+
+      if (!firebaseResponse.ok) {
+        const errorData = await firebaseResponse.json();
+        console.error(`[whisker-auth] Firebase token exchange failed: ${firebaseResponse.status} - ${JSON.stringify(errorData)}`);
+        return new Response(
+          JSON.stringify({ error: 'Failed to authenticate with Whisker service. Please try again.' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const tokenData: FirebaseTokenResponse = await firebaseResponse.json();
+      console.log(`[whisker-auth] Step 2 complete: Got Firebase credentials`);
+
+      // Store credentials securely
       const expiresIn = parseInt(tokenData.expiresIn, 10);
       const { error: upsertError } = await supabase
         .from('platform_connections')
@@ -111,7 +143,7 @@ serve(async (req) => {
             access_token: tokenData.idToken,
             refresh_token: tokenData.refreshToken,
             expires_at: Date.now() + (expiresIn * 1000),
-            user_id: tokenData.localId,
+            whisker_user_id: whiskerData.userId,
           },
           connected: true,
           last_sync: new Date().toISOString(),
@@ -127,6 +159,7 @@ serve(async (req) => {
         );
       }
 
+      console.log(`[whisker-auth] Successfully connected to Whisker`);
       return new Response(
         JSON.stringify({ 
           success: true, 
@@ -153,8 +186,7 @@ serve(async (req) => {
       }
 
       // Refresh the token using Firebase token refresh endpoint
-      const FIREBASE_REFRESH_URL = `https://securetoken.googleapis.com/v1/token?key=${WHISKER_FIREBASE_API_KEY}`;
-      const refreshResponse = await fetch(FIREBASE_REFRESH_URL, {
+      const refreshResponse = await fetch(FIREBASE_REFRESH_TOKEN_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -190,7 +222,7 @@ serve(async (req) => {
             access_token: tokenData.id_token,
             refresh_token: tokenData.refresh_token,
             expires_at: Date.now() + (expiresIn * 1000),
-            user_id: connection.credentials.user_id,
+            whisker_user_id: connection.credentials.whisker_user_id,
           },
           last_sync: new Date().toISOString(),
         })

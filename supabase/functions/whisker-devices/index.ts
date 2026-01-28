@@ -60,7 +60,7 @@ serve(async (req) => {
     }
     const userId = claimsData.claims.sub;
 
-    // Get Whisker access token (now uses Cognito tokens)
+    // Get Whisker credentials
     const { data: connection, error: fetchError } = await supabase
       .from('platform_connections')
       .select('credentials')
@@ -68,17 +68,98 @@ serve(async (req) => {
       .eq('platform', 'whisker')
       .single();
 
-    // Whisker v2 expects the Cognito id_token for most device endpoints.
-    const idToken = connection?.credentials?.id_token;
-    
-    if (fetchError || !idToken) {
+    if (fetchError || !connection?.credentials) {
       return new Response(
         JSON.stringify({ error: 'Whisker not connected. Please connect in Settings.' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // accessToken is already defined above from the Cognito tokens
+    let idToken = connection.credentials.id_token;
+    let accessToken = connection.credentials.access_token;
+    const refreshToken = connection.credentials.refresh_token;
+    const expiresAt = connection.credentials.expires_at;
+
+    console.log(`[whisker-devices] Token expires_at: ${expiresAt}, now: ${Date.now()}, expired: ${expiresAt && Date.now() > expiresAt}`);
+
+    // Check if token is expired and refresh if needed
+    if (expiresAt && Date.now() > expiresAt) {
+      console.log(`[whisker-devices] Token expired, attempting refresh`);
+      
+      if (!refreshToken) {
+        return new Response(
+          JSON.stringify({ error: 'Whisker session expired. Please reconnect in Settings.' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Refresh the token using Cognito
+      const COGNITO_REGION = "us-east-1";
+      const COGNITO_CLIENT_ID = "4552ujeu3aic90nf8qn53levmn";
+      const COGNITO_IDP_URL = `https://cognito-idp.${COGNITO_REGION}.amazonaws.com`;
+
+      try {
+        const refreshResponse = await fetch(COGNITO_IDP_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-amz-json-1.1',
+            'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth',
+          },
+          body: JSON.stringify({
+            AuthFlow: 'REFRESH_TOKEN_AUTH',
+            ClientId: COGNITO_CLIENT_ID,
+            AuthParameters: {
+              REFRESH_TOKEN: refreshToken,
+            },
+          }),
+        });
+
+        if (!refreshResponse.ok) {
+          const errorText = await refreshResponse.text();
+          console.error(`[whisker-devices] Token refresh failed: ${refreshResponse.status} - ${errorText}`);
+          return new Response(
+            JSON.stringify({ error: 'Whisker session expired. Please reconnect in Settings.' }),
+            { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const refreshResult = await refreshResponse.json();
+        const { AccessToken, IdToken, ExpiresIn } = refreshResult.AuthenticationResult;
+
+        // Update stored credentials
+        await supabase
+          .from('platform_connections')
+          .update({
+            credentials: {
+              access_token: AccessToken,
+              id_token: IdToken,
+              refresh_token: refreshToken, // Refresh token stays the same
+              expires_at: Date.now() + (ExpiresIn * 1000),
+              whisker_user_id: connection.credentials.whisker_user_id,
+            },
+          })
+          .eq('user_id', userId)
+          .eq('platform', 'whisker');
+
+        idToken = IdToken;
+        accessToken = AccessToken;
+        console.log(`[whisker-devices] Token refreshed successfully`);
+      } catch (e) {
+        console.error(`[whisker-devices] Token refresh error:`, e);
+        return new Response(
+          JSON.stringify({ error: 'Failed to refresh Whisker session. Please reconnect in Settings.' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    if (!idToken || !accessToken) {
+      return new Response(
+        JSON.stringify({ error: 'Whisker not connected. Please connect in Settings.' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'list';
 
@@ -86,13 +167,25 @@ serve(async (req) => {
 
     if (action === 'list') {
       // Fetch robots from Whisker API v2 (uses /litter-robots endpoint)
-      console.log(`[whisker-devices] Fetching robots from ${WHISKER_API_BASE}/litter-robots`);
-      const robotsResponse = await fetch(`${WHISKER_API_BASE}/litter-robots`, {
-        headers: {
-          'Authorization': `Bearer ${idToken}`,
-          'x-api-key': WHISKER_API_KEY,
-          'Content-Type': 'application/json',
-        },
+      const url = `${WHISKER_API_BASE}/litter-robots`;
+      console.log(`[whisker-devices] Fetching robots from ${url}`);
+      console.log(`[whisker-devices] Using idToken (first 80 chars): ${idToken.substring(0, 80)}`);
+      
+      // Construct headers explicitly
+      const headers = new Headers();
+      headers.set('Authorization', `Bearer ${idToken}`);
+      headers.set('x-api-key', WHISKER_API_KEY);
+      headers.set('User-Agent', 'Whisker/3.0.0 (iPhone; iOS 17.0; Scale/2.00)');
+      headers.set('Accept', 'application/json');
+      headers.set('Accept-Language', 'en-US,en;q=0.9');
+      headers.set('Accept-Encoding', 'gzip, deflate, br');
+      
+      // Log the full Authorization header value for debugging
+      console.log(`[whisker-devices] Full Authorization header: Authorization: Bearer ${idToken}`);
+      
+      const robotsResponse = await fetch(url, {
+        method: 'GET',
+        headers: headers,
       });
 
       if (!robotsResponse.ok) {
@@ -226,6 +319,7 @@ serve(async (req) => {
           'Authorization': `Bearer ${idToken}`,
           'x-api-key': WHISKER_API_KEY,
           'Content-Type': 'application/json',
+          'User-Agent': 'Whisker/3.0.0',
         },
         body: method !== 'GET' ? JSON.stringify(commandBody) : undefined,
       });

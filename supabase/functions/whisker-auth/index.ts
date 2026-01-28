@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.93.2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -77,23 +77,22 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } }
     });
 
-    // Verify user
-    // NOTE: In edge-runtime, relying on global Authorization headers can be inconsistent across SDK versions.
-    // Passing the JWT explicitly is the most reliable approach.
+    // Verify session via signing-keys compatible claims check
     const jwt = authHeader.replace('Bearer ', '');
-    const { data: { user }, error: userError } = await supabase.auth.getUser(jwt);
-    if (userError || !user) {
-      console.error('[whisker-auth] supabase.auth.getUser() failed', {
-        message: userError?.message,
-        name: (userError as any)?.name,
-        status: (userError as any)?.status,
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(jwt);
+    if (claimsError || !claimsData?.claims?.sub) {
+      console.error('[whisker-auth] supabase.auth.getClaims() failed', {
+        message: claimsError?.message,
+        name: (claimsError as any)?.name,
+        status: (claimsError as any)?.status,
       });
       return new Response(
         JSON.stringify({ error: 'Unauthorized - invalid session' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-    const userId = user.id;
+    const userId = claimsData.claims.sub;
+    console.log(`[whisker-auth] Authenticated user: ${userId}`);
 
     // Parse request body
     const body: WhiskerAuthRequest = await req.json();

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { 
   Link as LinkIcon, 
   Unlink, 
@@ -14,7 +16,9 @@ import {
   XCircle, 
   Moon, 
   Sun,
-  RefreshCw
+  RefreshCw,
+  Loader2,
+  Cat
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -27,23 +31,23 @@ interface PlatformConnection {
   connected: boolean;
   lastSync?: string;
   color: string;
+  icon: typeof Cat;
 }
 
-const platforms: PlatformConnection[] = [
+const platformsConfig: Omit<PlatformConnection, 'connected' | 'lastSync'>[] = [
   {
     id: "smartthings",
     name: "SmartThings",
     description: "Connect your Samsung SmartThings devices",
-    connected: false,
     color: "bg-platform-smartthings",
+    icon: LinkIcon,
   },
   {
     id: "whisker",
     name: "Whisker (LitterRobot)",
     description: "Connect your LitterRobot devices",
-    connected: true,
-    lastSync: new Date().toISOString(),
     color: "bg-platform-whisker",
+    icon: Cat,
   },
 ];
 
@@ -51,7 +55,12 @@ export default function Settings() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
-  const [connections, setConnections] = useState(platforms);
+  const [connections, setConnections] = useState<PlatformConnection[]>([]);
+  const [whiskerDialogOpen, setWhiskerDialogOpen] = useState(false);
+  const [whiskerEmail, setWhiskerEmail] = useState("");
+  const [whiskerPassword, setWhiskerPassword] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [syncing, setSyncing] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -59,18 +68,22 @@ export default function Settings() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setSession(session);
-        setLoading(false);
         if (!session) {
           navigate("/auth");
+        } else {
+          setLoading(false);
+          setTimeout(() => fetchConnections(), 0);
         }
       }
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLoading(false);
       if (!session) {
         navigate("/auth");
+      } else {
+        setLoading(false);
+        fetchConnections();
       }
     });
 
@@ -82,37 +95,134 @@ export default function Settings() {
     setDarkMode(isDark);
   }, []);
 
+  const fetchConnections = async () => {
+    const { data, error } = await supabase
+      .from('platform_connections')
+      .select('*');
+
+    if (error) {
+      console.error('Error fetching connections:', error);
+      return;
+    }
+
+    const updatedConnections = platformsConfig.map(platform => {
+      const dbConnection = data?.find(c => c.platform === platform.id);
+      return {
+        ...platform,
+        connected: dbConnection?.connected ?? false,
+        lastSync: dbConnection?.last_sync ?? undefined,
+      };
+    });
+
+    setConnections(updatedConnections);
+  };
+
   const toggleDarkMode = () => {
     const newMode = !darkMode;
     setDarkMode(newMode);
     document.documentElement.classList.toggle("dark", newMode);
   };
 
-  const handleConnect = (platformId: string) => {
-    toast({
-      title: "Connection Required",
-      description: "Platform authentication will be implemented with backend integration.",
-    });
+  const handleWhiskerConnect = async () => {
+    if (!whiskerEmail || !whiskerPassword) {
+      toast({
+        title: "Error",
+        description: "Please enter your Whisker email and password",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setConnecting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('whisker-auth', {
+        body: {
+          action: 'login',
+          email: whiskerEmail,
+          password: whiskerPassword,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.success) {
+        toast({
+          title: "Connected!",
+          description: "Successfully connected to Whisker. Syncing devices...",
+        });
+        setWhiskerDialogOpen(false);
+        setWhiskerEmail("");
+        setWhiskerPassword("");
+        await fetchConnections();
+        
+        // Immediately sync devices
+        await handleSync("whisker");
+      } else {
+        throw new Error(data?.error || "Connection failed");
+      }
+    } catch (error) {
+      console.error('Whisker connection error:', error);
+      toast({
+        title: "Connection Failed",
+        description: error instanceof Error ? error.message : "Failed to connect to Whisker",
+        variant: "destructive",
+      });
+    } finally {
+      setConnecting(false);
+    }
   };
 
-  const handleDisconnect = (platformId: string) => {
-    setConnections(prev => prev.map(p => 
-      p.id === platformId ? { ...p, connected: false, lastSync: undefined } : p
-    ));
-    toast({
-      title: "Disconnected",
-      description: `Platform has been disconnected.`,
-    });
+  const handleDisconnect = async (platformId: string) => {
+    try {
+      if (platformId === 'whisker') {
+        const { error } = await supabase.functions.invoke('whisker-auth', {
+          body: { action: 'logout' },
+        });
+        if (error) throw error;
+      }
+
+      toast({
+        title: "Disconnected",
+        description: "Platform has been disconnected.",
+      });
+      await fetchConnections();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to disconnect platform",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleSync = (platformId: string) => {
-    toast({
-      title: "Syncing...",
-      description: "Fetching latest device states.",
-    });
-    setConnections(prev => prev.map(p => 
-      p.id === platformId ? { ...p, lastSync: new Date().toISOString() } : p
-    ));
+  const handleSync = async (platformId: string) => {
+    setSyncing(platformId);
+    try {
+      if (platformId === 'whisker') {
+        const { data, error } = await supabase.functions.invoke('whisker-devices', {
+          body: { action: 'list' },
+        });
+
+        if (error) throw error;
+
+        if (data?.devices) {
+          toast({
+            title: "Sync Complete",
+            description: `Found ${data.devices.length} LitterRobot device(s)`,
+          });
+        }
+      }
+      await fetchConnections();
+    } catch (error) {
+      console.error('Sync error:', error);
+      toast({
+        title: "Sync Failed",
+        description: error instanceof Error ? error.message : "Failed to sync devices",
+        variant: "destructive",
+      });
+    } finally {
+      setSyncing(null);
+    }
   };
 
   if (loading) {
@@ -185,7 +295,7 @@ export default function Settings() {
                   "flex h-12 w-12 items-center justify-center rounded-xl text-white",
                   platform.color
                 )}>
-                  <LinkIcon className="h-6 w-6" />
+                  <platform.icon className="h-6 w-6" />
                 </div>
                 
                 <div className="flex-1">
@@ -218,8 +328,13 @@ export default function Settings() {
                         variant="outline" 
                         size="sm"
                         onClick={() => handleSync(platform.id)}
+                        disabled={syncing === platform.id}
                       >
-                        <RefreshCw className="h-4 w-4 mr-1" />
+                        {syncing === platform.id ? (
+                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4 mr-1" />
+                        )}
                         Sync
                       </Button>
                       <Button 
@@ -232,10 +347,66 @@ export default function Settings() {
                         Disconnect
                       </Button>
                     </>
+                  ) : platform.id === 'whisker' ? (
+                    <Dialog open={whiskerDialogOpen} onOpenChange={setWhiskerDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button size="sm">
+                          <LinkIcon className="h-4 w-4 mr-1" />
+                          Connect
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Connect to Whisker</DialogTitle>
+                          <DialogDescription>
+                            Enter your Whisker account credentials to connect your LitterRobot devices.
+                            Your password is not stored - only secure authentication tokens.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="whisker-email">Email</Label>
+                            <Input
+                              id="whisker-email"
+                              type="email"
+                              placeholder="you@example.com"
+                              value={whiskerEmail}
+                              onChange={(e) => setWhiskerEmail(e.target.value)}
+                              autoComplete="email"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="whisker-password">Password</Label>
+                            <Input
+                              id="whisker-password"
+                              type="password"
+                              placeholder="••••••••"
+                              value={whiskerPassword}
+                              onChange={(e) => setWhiskerPassword(e.target.value)}
+                              autoComplete="current-password"
+                            />
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button variant="outline" onClick={() => setWhiskerDialogOpen(false)}>
+                            Cancel
+                          </Button>
+                          <Button onClick={handleWhiskerConnect} disabled={connecting}>
+                            {connecting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            Connect
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
                   ) : (
                     <Button 
                       size="sm"
-                      onClick={() => handleConnect(platform.id)}
+                      onClick={() => {
+                        toast({
+                          title: "Coming Soon",
+                          description: "SmartThings integration will be implemented in the next phase.",
+                        });
+                      }}
                     >
                       <LinkIcon className="h-4 w-4 mr-1" />
                       Connect

@@ -14,7 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      devices: {
+        Row: {
+          category: string
+          created_at: string
+          external_id: string
+          id: string
+          last_updated: string
+          name: string
+          platform: string
+          room: string | null
+          state: Json
+          status: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          external_id: string
+          id?: string
+          last_updated?: string
+          name: string
+          platform: string
+          room?: string | null
+          state?: Json
+          status?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          external_id?: string
+          id?: string
+          last_updated?: string
+          name?: string
+          platform?: string
+          room?: string | null
+          state?: Json
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      platform_connections: {
+        Row: {
+          connected: boolean
+          created_at: string
+          credentials: Json
+          id: string
+          last_sync: string | null
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connected?: boolean
+          created_at?: string
+          credentials?: Json
+          id?: string
+          last_sync?: string | null
+          platform: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connected?: boolean
+          created_at?: string
+          credentials?: Json
+          id?: string
+          last_sync?: string | null
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

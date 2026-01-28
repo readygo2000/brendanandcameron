@@ -78,10 +78,18 @@ serve(async (req) => {
     });
 
     // Verify user
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    // NOTE: In edge-runtime, relying on global Authorization headers can be inconsistent across SDK versions.
+    // Passing the JWT explicitly is the most reliable approach.
+    const jwt = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabase.auth.getUser(jwt);
     if (userError || !user) {
+      console.error('[whisker-auth] supabase.auth.getUser() failed', {
+        message: userError?.message,
+        name: (userError as any)?.name,
+        status: (userError as any)?.status,
+      });
       return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
+        JSON.stringify({ error: 'Unauthorized - invalid session' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

@@ -30,6 +30,15 @@ export function UserManagement() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { toast } = useToast();
 
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!session?.access_token) {
+      throw new Error("Not authenticated");
+    }
+    return { Authorization: `Bearer ${session.access_token}` };
+  };
+
   useEffect(() => {
     // Delay initial fetch to ensure auth session is available
     const timer = setTimeout(() => {
@@ -41,8 +50,10 @@ export function UserManagement() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
+      const headers = await getAuthHeaders();
       const { data, error } = await supabase.functions.invoke('admin-users', {
         body: { action: 'list_all' },
+        headers,
       });
 
       if (error) throw error;
@@ -64,8 +75,10 @@ export function UserManagement() {
   const handleAction = async (action: string, userId: string, userName: string) => {
     setActionLoading(`${action}-${userId}`);
     try {
+      const headers = await getAuthHeaders();
       const { data, error } = await supabase.functions.invoke('admin-users', {
         body: { action, userId },
+        headers,
       });
 
       if (error) throw error;

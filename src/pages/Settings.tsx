@@ -69,6 +69,35 @@ export default function Settings() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const getFunctionInvokeErrorMessage = async (
+    error: unknown,
+    response?: Response
+  ): Promise<string> => {
+    // Supabase functions invoke() provides the raw Response on non-2xx.
+    // Surface the JSON/text body so we can see the real upstream error (e.g. 403 vs 401).
+    if (response) {
+      try {
+        const contentType = response.headers.get("Content-Type") ?? "";
+        if (contentType.includes("application/json")) {
+          const body = await response.json().catch(() => null);
+          if (body && typeof body === "object") {
+            const maybeError = (body as any).error;
+            if (typeof maybeError === "string" && maybeError.trim()) return maybeError;
+            const maybeMessage = (body as any).message;
+            if (typeof maybeMessage === "string" && maybeMessage.trim()) return maybeMessage;
+            return JSON.stringify(body);
+          }
+        }
+        const text = await response.text().catch(() => "");
+        if (text.trim()) return text;
+      } catch {
+        // ignore parsing issues
+      }
+    }
+
+    return error instanceof Error ? error.message : "Failed to connect to Whisker";
+  };
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
@@ -164,7 +193,7 @@ export default function Settings() {
 
     setConnecting(true);
     try {
-      const { data, error } = await supabase.functions.invoke('whisker-auth', {
+      const { data, error, response } = await supabase.functions.invoke('whisker-auth', {
         body: {
           action: 'login',
           email: whiskerEmail,
@@ -172,7 +201,9 @@ export default function Settings() {
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        throw new Error(await getFunctionInvokeErrorMessage(error, response));
+      }
 
       if (data?.success) {
         toast({

@@ -6,25 +6,14 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-// Whisker authentication uses a two-step process:
-// 1. Login to Whisker AWS Lambda endpoint to get a custom token
-// 2. Exchange the custom token for Firebase credentials
-const WHISKER_LOGIN_URL = "https://42nk7qrhdg.execute-api.us-east-1.amazonaws.com/prod/login";
+// Whisker uses Amazon Cognito for authentication (discovered from pylitterbot)
+// These are base64-decoded values from the official integration
+const COGNITO_USER_POOL_ID = "us-east-1_rjhNnZVAm";
+const COGNITO_CLIENT_ID = "4552ujeu3aic90nf8qn53levmn";
+const COGNITO_REGION = "us-east-1";
 
-// Whisker’s AWS API Gateway endpoint can return 403 if requests don’t look like the official app.
-// We mimic a generic mobile User-Agent to improve compatibility.
-const WHISKER_USER_AGENT =
-  Deno.env.get("WHISKER_USER_AGENT") ??
-  "Whisker/3.0.0 (iPhone; iOS 17.0; Scale/2.00)";
-
-// Firebase API key for Whisker - can be overridden via env var
-const WHISKER_FIREBASE_API_KEY =
-  Deno.env.get("WHISKER_FIREBASE_API_KEY") ??
-  "AIzaSyCxrfSN4pMN_xM8-uYb35E6fvFVc3daBJE";
-
-const FIREBASE_VERIFY_CUSTOM_TOKEN_URL = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyCustomToken?key=${WHISKER_FIREBASE_API_KEY}`;
-const FIREBASE_VERIFY_PASSWORD_URL = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyPassword?key=${WHISKER_FIREBASE_API_KEY}`;
-const FIREBASE_REFRESH_TOKEN_URL = `https://securetoken.googleapis.com/v1/token?key=${WHISKER_FIREBASE_API_KEY}`;
+// Cognito endpoints
+const COGNITO_IDP_URL = `https://cognito-idp.${COGNITO_REGION}.amazonaws.com`;
 
 interface WhiskerAuthRequest {
   action: 'login' | 'refresh' | 'logout';
@@ -33,22 +22,113 @@ interface WhiskerAuthRequest {
   refreshToken?: string;
 }
 
-interface WhiskerLoginResponse {
-  token: string;
-  userId?: string;
+interface CognitoAuthResult {
+  AuthenticationResult: {
+    AccessToken: string;
+    IdToken: string;
+    RefreshToken: string;
+    ExpiresIn: number;
+    TokenType: string;
+  };
 }
 
-interface FirebaseTokenResponse {
-  idToken: string;
-  refreshToken: string;
-  expiresIn: string;
+interface CognitoRefreshResult {
+  AuthenticationResult: {
+    AccessToken: string;
+    IdToken: string;
+    ExpiresIn: number;
+    TokenType: string;
+  };
 }
 
-interface FirebasePasswordResponse {
-  idToken: string;
-  refreshToken: string;
-  expiresIn: string;
-  localId?: string;
+// Generate SRP auth parameters for Cognito USER_PASSWORD_AUTH flow
+async function authenticateWithCognito(email: string, password: string): Promise<CognitoAuthResult> {
+  console.log(`[whisker-auth] Authenticating with Cognito USER_PASSWORD_AUTH`);
+  
+  const response = await fetch(COGNITO_IDP_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-amz-json-1.1',
+      'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth',
+    },
+    body: JSON.stringify({
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      ClientId: COGNITO_CLIENT_ID,
+      AuthParameters: {
+        USERNAME: email,
+        PASSWORD: password,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`[whisker-auth] Cognito auth failed: ${response.status} - ${errorText}`);
+    
+    // Parse Cognito error for user-friendly message
+    try {
+      const errorJson = JSON.parse(errorText);
+      const errorType = errorJson.__type || '';
+      
+      if (errorType.includes('NotAuthorizedException')) {
+        throw new Error('Invalid email or password. Please check your Whisker credentials.');
+      } else if (errorType.includes('UserNotFoundException')) {
+        throw new Error('No Whisker account found with this email address.');
+      } else if (errorType.includes('UserNotConfirmedException')) {
+        throw new Error('Your Whisker account email is not confirmed. Please check your email.');
+      } else {
+        throw new Error(errorJson.message || 'Authentication failed. Please try again.');
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('Whisker')) {
+        throw e;
+      }
+      throw new Error('Failed to authenticate with Whisker. Please try again.');
+    }
+  }
+
+  return await response.json();
+}
+
+async function refreshCognitoToken(refreshToken: string): Promise<CognitoRefreshResult> {
+  console.log(`[whisker-auth] Refreshing Cognito token`);
+  
+  const response = await fetch(COGNITO_IDP_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-amz-json-1.1',
+      'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth',
+    },
+    body: JSON.stringify({
+      AuthFlow: 'REFRESH_TOKEN_AUTH',
+      ClientId: COGNITO_CLIENT_ID,
+      AuthParameters: {
+        REFRESH_TOKEN: refreshToken,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`[whisker-auth] Cognito refresh failed: ${response.status} - ${errorText}`);
+    throw new Error('Session expired. Please reconnect to Whisker.');
+  }
+
+  return await response.json();
+}
+
+// Extract user ID from Cognito ID token (JWT)
+function extractUserIdFromToken(idToken: string): string | null {
+  try {
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return null;
+    
+    const payload = JSON.parse(atob(parts[1]));
+    return payload.sub || payload['cognito:username'] || null;
+  } catch (e) {
+    console.error('[whisker-auth] Failed to parse ID token:', e);
+    return null;
+  }
 }
 
 serve(async (req) => {
@@ -106,120 +186,26 @@ serve(async (req) => {
         );
       }
 
-      // Step 1: Login to Whisker to get custom token
-      console.log(`[whisker-auth] Step 1: Authenticating with Whisker Lambda endpoint`);
-      const whiskerResponse = await fetch(WHISKER_LOGIN_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'User-Agent': WHISKER_USER_AGENT,
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
-        body: JSON.stringify({
-          email: body.email,
-          password: body.password,
-        }),
-      });
+      // Authenticate with Cognito
+      console.log(`[whisker-auth] Step 1: Authenticating with Amazon Cognito`);
+      const authResult = await authenticateWithCognito(body.email, body.password);
+      console.log(`[whisker-auth] Step 1 complete: Got Cognito tokens`);
 
-      let tokenData: FirebaseTokenResponse | FirebasePasswordResponse | null = null;
-      let whiskerUserId: string | undefined = undefined;
-
-      if (whiskerResponse.ok) {
-        const whiskerData: WhiskerLoginResponse = await whiskerResponse.json();
-        whiskerUserId = whiskerData.userId;
-        console.log(`[whisker-auth] Step 1 complete: Got custom token from Whisker`);
-
-        // Step 2: Exchange custom token for Firebase credentials
-        console.log(`[whisker-auth] Step 2: Exchanging custom token for Firebase credentials`);
-        const firebaseResponse = await fetch(FIREBASE_VERIFY_CUSTOM_TOKEN_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': WHISKER_USER_AGENT,
-          },
-          body: JSON.stringify({
-            token: whiskerData.token,
-            returnSecureToken: true,
-          }),
-        });
-
-        if (!firebaseResponse.ok) {
-          const errorText = await firebaseResponse.text();
-          console.error(`[whisker-auth] Firebase token exchange failed: ${firebaseResponse.status} - ${errorText}`);
-          return new Response(
-            JSON.stringify({ error: 'Failed to authenticate with Whisker service. Please try again.', upstream: { status: firebaseResponse.status, body: errorText } }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-
-        tokenData = await firebaseResponse.json();
-        console.log(`[whisker-auth] Step 2 complete: Got Firebase credentials (custom token exchange)`);
-      } else {
-        const status = whiskerResponse.status;
-        const errorText = await whiskerResponse.text();
-        console.error(`[whisker-auth] Whisker login failed: ${status} - ${errorText}`);
-
-        // If Whisker’s AWS endpoint blocks server requests (403), try direct Firebase email/password.
-        if (status === 403) {
-          console.log(`[whisker-auth] Step 1 fallback: 403 from Whisker login; trying Firebase verifyPassword`);
-          const firebasePasswordResponse = await fetch(FIREBASE_VERIFY_PASSWORD_URL, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'User-Agent': WHISKER_USER_AGENT,
-            },
-            body: JSON.stringify({
-              email: body.email,
-              password: body.password,
-              returnSecureToken: true,
-            }),
-          });
-
-          if (!firebasePasswordResponse.ok) {
-            const fpText = await firebasePasswordResponse.text();
-            console.error(`[whisker-auth] Firebase verifyPassword failed: ${firebasePasswordResponse.status} - ${fpText}`);
-            return new Response(
-              JSON.stringify({ error: 'Whisker login failed (403) and Firebase password login also failed. Please verify credentials and try again.', upstream: { whisker: { status, body: errorText }, firebase: { status: firebasePasswordResponse.status, body: fpText } } }),
-              { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-            );
-          }
-
-          tokenData = await firebasePasswordResponse.json();
-          whiskerUserId = (tokenData as FirebasePasswordResponse).localId;
-          console.log(`[whisker-auth] Step 1 fallback complete: Got Firebase credentials (verifyPassword)`);
-        } else {
-          let message = 'Whisker login failed.';
-          if (status === 401) message = 'Invalid Whisker credentials. Please check your email and password.';
-          if (status === 403) message = 'Whisker rejected this login attempt (403 Forbidden).';
-          return new Response(
-            JSON.stringify({ error: message, upstream: { status, body: errorText } }),
-            { status: status || 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-      }
-
-      if (!tokenData?.idToken || !tokenData?.refreshToken || !tokenData?.expiresIn) {
-        console.error('[whisker-auth] Missing Firebase token fields in response');
-        return new Response(
-          JSON.stringify({ error: 'Unexpected authentication response from Whisker.' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
+      const { AccessToken, IdToken, RefreshToken, ExpiresIn } = authResult.AuthenticationResult;
+      const whiskerUserId = extractUserIdFromToken(IdToken);
+      console.log(`[whisker-auth] Whisker user ID: ${whiskerUserId}`);
 
       // Store credentials securely
-      const expiresIn = parseInt(tokenData.expiresIn, 10);
       const { error: upsertError } = await supabase
         .from('platform_connections')
         .upsert({
           user_id: userId,
           platform: 'whisker',
           credentials: {
-            access_token: tokenData.idToken,
-            refresh_token: tokenData.refreshToken,
-            expires_at: Date.now() + (expiresIn * 1000),
+            access_token: AccessToken,
+            id_token: IdToken,
+            refresh_token: RefreshToken,
+            expires_at: Date.now() + (ExpiresIn * 1000),
             whisker_user_id: whiskerUserId,
           },
           connected: true,
@@ -241,7 +227,7 @@ serve(async (req) => {
         JSON.stringify({ 
           success: true, 
           message: 'Successfully connected to Whisker',
-          expiresIn 
+          expiresIn: ExpiresIn 
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -262,19 +248,31 @@ serve(async (req) => {
         );
       }
 
-      // Refresh the token using Firebase token refresh endpoint
-      const refreshResponse = await fetch(FIREBASE_REFRESH_TOKEN_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          refresh_token: connection.credentials.refresh_token,
-        }),
-      });
+      try {
+        const refreshResult = await refreshCognitoToken(connection.credentials.refresh_token);
+        const { AccessToken, IdToken, ExpiresIn } = refreshResult.AuthenticationResult;
 
-      if (!refreshResponse.ok) {
+        // Update stored credentials (refresh token stays the same with Cognito)
+        await supabase
+          .from('platform_connections')
+          .update({
+            credentials: {
+              access_token: AccessToken,
+              id_token: IdToken,
+              refresh_token: connection.credentials.refresh_token,
+              expires_at: Date.now() + (ExpiresIn * 1000),
+              whisker_user_id: connection.credentials.whisker_user_id,
+            },
+            last_sync: new Date().toISOString(),
+          })
+          .eq('user_id', userId)
+          .eq('platform', 'whisker');
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'Token refreshed' }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (e) {
         // Token expired, mark as disconnected
         await supabase
           .from('platform_connections')
@@ -287,29 +285,6 @@ serve(async (req) => {
           { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-
-      const tokenData = await refreshResponse.json();
-      const expiresIn = parseInt(tokenData.expires_in, 10);
-
-      // Update stored credentials
-      await supabase
-        .from('platform_connections')
-        .update({
-          credentials: {
-            access_token: tokenData.id_token,
-            refresh_token: tokenData.refresh_token,
-            expires_at: Date.now() + (expiresIn * 1000),
-            whisker_user_id: connection.credentials.whisker_user_id,
-          },
-          last_sync: new Date().toISOString(),
-        })
-        .eq('user_id', userId)
-        .eq('platform', 'whisker');
-
-      return new Response(
-        JSON.stringify({ success: true, message: 'Token refreshed' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
 
     } else if (body.action === 'logout') {
       // Remove the connection

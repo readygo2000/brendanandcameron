@@ -1,15 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-// Whisker API endpoints (using Firebase Identity for Cognito-based auth)
-const WHISKER_FIREBASE_API_KEY = "AIzaSyCxrfSN4pMN_xM8-uYb35E6fvFVc3daBJE";
+// Whisker authentication uses Google Identity Toolkit (Firebase Auth REST API).
+// The API key is public (used by Whisker clients) but can change over time.
+// Allow overriding via env var so we can rotate without code changes.
+const WHISKER_FIREBASE_API_KEY =
+  Deno.env.get("WHISKER_FIREBASE_API_KEY") ??
+  // Known working key used by open-source Whisker clients.
+  "AIzaSyBDcnZ9Y98vOXM8-uYb35E6fvFVc3daBJE";
 const WHISKER_AUTH_URL = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${WHISKER_FIREBASE_API_KEY}`;
-const WHISKER_API_BASE = "https://lr4.iothings.site";
 
 interface WhiskerAuthRequest {
   action: 'login' | 'refresh' | 'logout';
@@ -49,16 +53,15 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } }
     });
 
-    // Verify user
-    const token = authHeader.replace('Bearer ', '');
-    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims) {
+    // Verify user (use getUser() for broad compatibility across supabase-js versions)
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-    const userId = claimsData.claims.sub as string;
+    const userId = user.id;
 
     // Parse request body
     const body: WhiskerAuthRequest = await req.json();

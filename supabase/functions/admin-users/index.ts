@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,29 +15,40 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     
     // Get auth header
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
+    if (!authHeader?.startsWith('Bearer ')) {
+      console.error('Missing or invalid authorization header');
       throw new Error('No authorization header');
     }
 
     // Create client with user's token to verify they're authenticated
-    const supabaseUser = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
 
+    // Validate user using getUser
     const { data: { user }, error: authError } = await supabaseUser.auth.getUser();
-    if (authError || !user) {
+    if (authError) {
+      console.error('Auth error:', authError.message);
       throw new Error('Not authenticated');
     }
+    if (!user) {
+      console.error('No user found');
+      throw new Error('Not authenticated');
+    }
+    
+    const callerUserId = user.id;
+    console.log('Authenticated user:', callerUserId);
 
     // Create admin client for privileged operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     // Check if user is admin using the security definer function
     const { data: isAdmin, error: roleError } = await supabaseAdmin.rpc('has_role', {
-      _user_id: user.id,
+      _user_id: callerUserId,
       _role: 'admin'
     });
 
@@ -139,7 +150,7 @@ serve(async (req) => {
         if (!userId) throw new Error('userId is required');
         
         // Don't allow removing own admin role
-        if (userId === user.id) {
+        if (userId === callerUserId) {
           throw new Error("You cannot remove your own admin role");
         }
         

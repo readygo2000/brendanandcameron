@@ -194,6 +194,7 @@ export default function Settings() {
     setConnecting(true);
     try {
       const { data, error, response } = await supabase.functions.invoke('whisker-auth', {
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
         body: {
           action: 'login',
           email: whiskerEmail,
@@ -260,6 +261,7 @@ export default function Settings() {
     try {
       if (platformId === 'whisker') {
         const { data, error } = await supabase.functions.invoke('whisker-devices', {
+          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
           body: { action: 'list' },
         });
 

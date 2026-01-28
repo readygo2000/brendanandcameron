@@ -11,6 +11,12 @@ const corsHeaders = {
 // 2. Exchange the custom token for Firebase credentials
 const WHISKER_LOGIN_URL = "https://42nk7qrhdg.execute-api.us-east-1.amazonaws.com/prod/login";
 
+// Whisker’s AWS API Gateway endpoint can return 403 if requests don’t look like the official app.
+// We mimic a generic mobile User-Agent to improve compatibility.
+const WHISKER_USER_AGENT =
+  Deno.env.get("WHISKER_USER_AGENT") ??
+  "Whisker/3.0.0 (iPhone; iOS 17.0; Scale/2.00)";
+
 // Firebase API key for Whisker - can be overridden via env var
 const WHISKER_FIREBASE_API_KEY =
   Deno.env.get("WHISKER_FIREBASE_API_KEY") ??
@@ -88,6 +94,9 @@ serve(async (req) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'User-Agent': WHISKER_USER_AGENT,
+          'Accept-Language': 'en-US,en;q=0.9',
         },
         body: JSON.stringify({
           email: body.email,
@@ -98,9 +107,16 @@ serve(async (req) => {
       if (!whiskerResponse.ok) {
         const errorText = await whiskerResponse.text();
         console.error(`[whisker-auth] Whisker login failed: ${whiskerResponse.status} - ${errorText}`);
+
+        // Preserve upstream status so the UI can distinguish invalid creds vs gateway/WAF blocks.
+        const status = whiskerResponse.status;
+        let message = 'Whisker login failed.';
+        if (status === 401) message = 'Invalid Whisker credentials. Please check your email and password.';
+        if (status === 403) message = 'Whisker rejected this login attempt (403 Forbidden). This is usually a server-side block; try again, or we may need to adjust the login request further.';
+
         return new Response(
-          JSON.stringify({ error: 'Invalid Whisker credentials. Please check your email and password.' }),
-          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({ error: message, upstream: { status, body: errorText } }),
+          { status: status || 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 

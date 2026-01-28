@@ -86,7 +86,7 @@ serve(async (req) => {
       console.log(`[whisker-devices] Fetching robots from ${WHISKER_API_BASE}/litter-robots`);
       const robotsResponse = await fetch(`${WHISKER_API_BASE}/litter-robots`, {
         headers: {
-          'Authorization': accessToken,
+          'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
       });
@@ -215,7 +215,7 @@ serve(async (req) => {
       const commandResponse = await fetch(`${WHISKER_API_BASE}${endpoint}`, {
         method,
         headers: {
-          'Authorization': accessToken,
+          'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         body: method !== 'GET' ? JSON.stringify(commandBody) : undefined,

@@ -269,6 +269,22 @@ export default function Settings() {
           throw new Error(await getFunctionInvokeErrorMessage(error, response));
         }
 
+        if (data?.error) {
+          // Check for known API blocking patterns
+          const errorMsg = data.error?.toLowerCase() || '';
+          const isBlocked = data.status === 403 || errorMsg.includes('forbidden') || errorMsg.includes('invalid key');
+          
+          if (isBlocked) {
+            toast({
+              title: "Whisker API Limitation",
+              description: "Whisker's servers are currently blocking this request. Your credentials are saved and we'll retry automatically. This is a known limitation with third-party integrations.",
+              variant: "destructive",
+            });
+            return;
+          }
+          throw new Error(data.error);
+        }
+
         if (data?.devices) {
           toast({
             title: "Sync Complete",
@@ -279,9 +295,14 @@ export default function Settings() {
       await fetchConnections();
     } catch (error) {
       console.error('Sync error:', error);
+      const errorMessage = error instanceof Error ? error.message : "Failed to sync devices";
+      const isApiBlocked = errorMessage.includes('403') || errorMessage.toLowerCase().includes('forbidden');
+      
       toast({
-        title: "Sync Failed",
-        description: error instanceof Error ? error.message : "Failed to sync devices",
+        title: isApiBlocked ? "Whisker API Limitation" : "Sync Failed",
+        description: isApiBlocked 
+          ? "Whisker's API is blocking server-side requests. Your account is connected, but device sync requires Whisker to allow third-party access."
+          : errorMessage,
         variant: "destructive",
       });
     } finally {

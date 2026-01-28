@@ -1,16 +1,37 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { DeviceCard } from "@/components/dashboard/DeviceCard";
+import { LitterRobotCard } from "@/components/devices/LitterRobotCard";
 import { mockDevices, MockDevice, rooms } from "@/lib/mockData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Filter } from "lucide-react";
+import { Search, Filter, RefreshCw, Loader2 } from "lucide-react";
 import { DeviceCategory } from "@/lib/types";
 import { Session } from "@supabase/supabase-js";
+
+interface DbDevice {
+  id: string;
+  external_id: string;
+  name: string;
+  room: string | null;
+  category: string;
+  platform: string;
+  status: string;
+  state: Record<string, unknown>;
+  last_updated: string;
+}
+
+// Type guard to cast Json to Record<string, unknown>
+const parseDeviceState = (state: unknown): Record<string, unknown> => {
+  if (typeof state === 'object' && state !== null) {
+    return state as Record<string, unknown>;
+  }
+  return {};
+};
 
 const categories: { value: DeviceCategory | "all"; label: string }[] = [
   { value: "all", label: "All Categories" },
@@ -24,34 +45,60 @@ const categories: { value: DeviceCategory | "all"; label: string }[] = [
 export default function Devices() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [devices, setDevices] = useState<MockDevice[]>(mockDevices);
+  const [dbDevices, setDbDevices] = useState<DbDevice[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRoom, setSelectedRoom] = useState("All Rooms");
   const [selectedCategory, setSelectedCategory] = useState<DeviceCategory | "all">("all");
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const fetchDevices = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('devices')
+      .select('*')
+      .order('last_updated', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching devices:', error);
+      return;
+    }
+
+    // Map data to DbDevice with proper state typing
+    const mappedDevices: DbDevice[] = (data || []).map(d => ({
+      ...d,
+      state: parseDeviceState(d.state),
+    }));
+
+    setDbDevices(mappedDevices);
+  }, []);
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setSession(session);
-        setLoading(false);
         if (!session) {
           navigate("/auth");
+        } else {
+          setLoading(false);
+          setTimeout(() => fetchDevices(), 0);
         }
       }
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLoading(false);
       if (!session) {
         navigate("/auth");
+      } else {
+        setLoading(false);
+        fetchDevices();
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, fetchDevices]);
 
   const handleDeviceToggle = (deviceId: string, newState: boolean) => {
     setDevices(prev => prev.map(device => {
@@ -71,13 +118,101 @@ export default function Devices() {
     });
   };
 
-  const filteredDevices = devices.filter(device => {
+  const handleSyncAll = async () => {
+    setSyncing(true);
+    try {
+      // Sync Whisker devices
+      const { data, error } = await supabase.functions.invoke('whisker-devices', {
+        body: { action: 'list' },
+      });
+
+      if (error) {
+        // Check if it's a "not connected" error
+        if (error.message?.includes('not connected') || error.message?.includes('404')) {
+          toast({
+            title: "No platforms connected",
+            description: "Connect a platform in Settings to see real devices.",
+          });
+        } else {
+          throw error;
+        }
+      } else if (data?.devices) {
+        toast({
+          title: "Sync Complete",
+          description: `Found ${data.devices.length} device(s)`,
+        });
+        await fetchDevices();
+      }
+    } catch (error) {
+      console.error('Sync error:', error);
+      toast({
+        title: "Sync Failed",
+        description: error instanceof Error ? error.message : "Failed to sync devices",
+        variant: "destructive",
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleLitterRobotCommand = async (deviceId: string, command: string, value?: boolean) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('whisker-devices', {
+        body: { 
+          action: 'command',
+          deviceId,
+          command,
+          value,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Command Sent",
+        description: `${command} command executed successfully`,
+      });
+
+      // Refresh devices after command
+      setTimeout(() => fetchDevices(), 2000);
+    } catch (error) {
+      toast({
+        title: "Command Failed",
+        description: error instanceof Error ? error.message : "Failed to execute command",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Combine mock devices with real devices from DB
+  const allDevices = [
+    // Real devices from database (LitterRobots, etc.)
+    ...dbDevices.map(d => ({
+      id: d.id,
+      externalId: d.external_id,
+      name: d.name,
+      room: d.room || 'Unknown',
+      category: d.category as DeviceCategory,
+      platform: d.platform as 'smartthings' | 'whisker',
+      status: d.status as 'online' | 'offline',
+      state: d.state,
+      isReal: true,
+    })),
+    // Mock devices for demo (if no real devices)
+    ...(dbDevices.length === 0 ? devices.map(d => ({ ...d, isReal: false })) : []),
+  ];
+
+  const filteredDevices = allDevices.filter(device => {
     const matchesSearch = device.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          device.room.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesRoom = selectedRoom === "All Rooms" || device.room === selectedRoom;
     const matchesCategory = selectedCategory === "all" || device.category === selectedCategory;
     return matchesSearch && matchesRoom && matchesCategory;
   });
+
+  // Separate LitterRobots from other devices
+  const litterRobots = filteredDevices.filter(d => d.platform === 'whisker' && d.category === 'pet' && 'isReal' in d && d.isReal);
+  const otherDevices = filteredDevices.filter(d => !(d.platform === 'whisker' && d.category === 'pet' && 'isReal' in d && d.isReal));
 
   if (loading) {
     return (
@@ -98,9 +233,19 @@ export default function Devices() {
     <AppLayout>
       <div className="space-y-6 animate-slide-up">
         {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Devices</h1>
-          <p className="text-muted-foreground">Manage and control all your smart devices</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Devices</h1>
+            <p className="text-muted-foreground">Manage and control all your smart devices</p>
+          </div>
+          <Button onClick={handleSyncAll} disabled={syncing} variant="outline">
+            {syncing ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
+            Sync All
+          </Button>
         </div>
 
         {/* Filters */}
@@ -138,23 +283,59 @@ export default function Devices() {
           </div>
         </div>
 
-        {/* Device Grid */}
+        {/* LitterRobot Devices */}
+        {litterRobots.length > 0 && (
+          <section>
+            <h2 className="mb-4 text-lg font-semibold text-foreground flex items-center gap-2">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-device-pet/10 text-device-pet">🐱</span>
+              LitterRobot Devices
+            </h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {litterRobots.map((device) => (
+                <LitterRobotCard
+                  key={device.id}
+                  device={device as DbDevice & { isReal: boolean; externalId: string }}
+                  onCommand={handleLitterRobotCommand}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Other Devices */}
         {filteredDevices.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
             <h3 className="text-lg font-medium text-foreground">No devices found</h3>
-            <p className="text-muted-foreground">Try adjusting your filters</p>
+            <p className="text-muted-foreground">
+              {dbDevices.length === 0 
+                ? "Connect a platform in Settings to see your real devices"
+                : "Try adjusting your filters"}
+            </p>
+            {dbDevices.length === 0 && (
+              <Button 
+                className="mt-4" 
+                onClick={() => navigate('/settings')}
+              >
+                Go to Settings
+              </Button>
+            )}
           </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredDevices.map((device) => (
-              <DeviceCard 
-                key={device.id} 
-                device={device}
-                onToggle={handleDeviceToggle}
-              />
-            ))}
-          </div>
+        ) : otherDevices.length > 0 && (
+          <section>
+            {litterRobots.length > 0 && (
+              <h2 className="mb-4 text-lg font-semibold text-foreground">Other Devices</h2>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {otherDevices.map((device) => (
+                <DeviceCard 
+                  key={device.id} 
+                  device={device as MockDevice}
+                  onToggle={handleDeviceToggle}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </AppLayout>

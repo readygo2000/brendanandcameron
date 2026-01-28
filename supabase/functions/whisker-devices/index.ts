@@ -6,20 +6,23 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-const WHISKER_API_BASE = "https://lr4-api.whisker.iothings.site";
+const WHISKER_API_BASE = "https://v2.api.whisker.iothings.site";
 
+// Whisker API v2 device response format
 interface WhiskerDevice {
   litterRobotId: string;
-  litterRobotSerial: string;
+  serial: string;
   name: string;
   unitStatus: string;
-  litterLevel: number;
-  cycleCount: number;
-  nightLightActive: boolean;
-  panelLockActive: boolean;
-  sleepModeActive: boolean;
-  isDFITriggered: boolean;
-  cleanCycleWaitTimeMinutes: number;
+  litterLevel?: number;
+  cycleCount?: number;
+  nightLightActive?: boolean;
+  panelLockActive?: boolean;
+  sleepModeActive?: boolean;
+  isDFITriggered?: boolean;
+  cleanCycleWaitTimeMinutes?: number;
+  // Additional v2 fields
+  litterRobotNickname?: string;
 }
 
 serve(async (req) => {
@@ -79,10 +82,11 @@ serve(async (req) => {
     console.log(`[whisker-devices] Action: ${action} for user: ${userId}`);
 
     if (action === 'list') {
-      // Fetch robots from Whisker API
-      const robotsResponse = await fetch(`${WHISKER_API_BASE}/users/me/robots`, {
+      // Fetch robots from Whisker API v2 (uses /litter-robots endpoint)
+      console.log(`[whisker-devices] Fetching robots from ${WHISKER_API_BASE}/litter-robots`);
+      const robotsResponse = await fetch(`${WHISKER_API_BASE}/litter-robots`, {
         headers: {
-          'Authorization': `Bearer ${accessToken}`,
+          'Authorization': accessToken,
           'Content-Type': 'application/json',
         },
       });
@@ -110,26 +114,27 @@ serve(async (req) => {
 
       // Cache devices in our database
       for (const robot of robots) {
+        const robotName = robot.litterRobotNickname || robot.name || `LitterRobot ${robot.serial}`;
         await supabase
           .from('devices')
           .upsert({
             user_id: userId,
             platform: 'whisker',
             external_id: robot.litterRobotId,
-            name: robot.name || `LitterRobot ${robot.litterRobotSerial}`,
+            name: robotName,
             room: 'Pet Care',
             category: 'pet',
             status: 'online',
             state: {
-              unitStatus: robot.unitStatus,
-              litterLevel: robot.litterLevel,
-              cycleCount: robot.cycleCount,
-              nightLightActive: robot.nightLightActive,
-              panelLockActive: robot.panelLockActive,
-              sleepModeActive: robot.sleepModeActive,
-              drawerFull: robot.isDFITriggered,
-              waitTime: robot.cleanCycleWaitTimeMinutes,
-              serial: robot.litterRobotSerial,
+              unitStatus: robot.unitStatus || 'unknown',
+              litterLevel: robot.litterLevel ?? 0,
+              cycleCount: robot.cycleCount ?? 0,
+              nightLightActive: robot.nightLightActive ?? false,
+              panelLockActive: robot.panelLockActive ?? false,
+              sleepModeActive: robot.sleepModeActive ?? false,
+              drawerFull: robot.isDFITriggered ?? false,
+              waitTime: robot.cleanCycleWaitTimeMinutes ?? 7,
+              serial: robot.serial,
             },
             last_updated: new Date().toISOString(),
           }, {
@@ -149,16 +154,16 @@ serve(async (req) => {
           success: true, 
           devices: robots.map(r => ({
             id: r.litterRobotId,
-            name: r.name || `LitterRobot ${r.litterRobotSerial}`,
-            serial: r.litterRobotSerial,
-            unitStatus: r.unitStatus,
-            litterLevel: r.litterLevel,
-            cycleCount: r.cycleCount,
-            nightLightActive: r.nightLightActive,
-            panelLockActive: r.panelLockActive,
-            sleepModeActive: r.sleepModeActive,
-            drawerFull: r.isDFITriggered,
-            waitTime: r.cleanCycleWaitTimeMinutes,
+            name: r.litterRobotNickname || r.name || `LitterRobot ${r.serial}`,
+            serial: r.serial,
+            unitStatus: r.unitStatus || 'unknown',
+            litterLevel: r.litterLevel ?? 0,
+            cycleCount: r.cycleCount ?? 0,
+            nightLightActive: r.nightLightActive ?? false,
+            panelLockActive: r.panelLockActive ?? false,
+            sleepModeActive: r.sleepModeActive ?? false,
+            drawerFull: r.isDFITriggered ?? false,
+            waitTime: r.cleanCycleWaitTimeMinutes ?? 7,
           }))
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -181,20 +186,20 @@ serve(async (req) => {
 
       switch (command) {
         case 'cycle':
-          endpoint = `/users/me/robots/${deviceId}/cycle`;
+          endpoint = `/litter-robots/${deviceId}/cycle`;
           break;
         case 'nightLight':
-          endpoint = `/users/me/robots/${deviceId}`;
+          endpoint = `/litter-robots/${deviceId}`;
           method = 'PATCH';
           commandBody = { nightLightActive: body.value ?? true };
           break;
         case 'panelLock':
-          endpoint = `/users/me/robots/${deviceId}`;
+          endpoint = `/litter-robots/${deviceId}`;
           method = 'PATCH';
           commandBody = { panelLockActive: body.value ?? true };
           break;
         case 'sleepMode':
-          endpoint = `/users/me/robots/${deviceId}`;
+          endpoint = `/litter-robots/${deviceId}`;
           method = 'PATCH';
           commandBody = { sleepModeActive: body.value ?? true };
           break;
@@ -210,7 +215,7 @@ serve(async (req) => {
       const commandResponse = await fetch(`${WHISKER_API_BASE}${endpoint}`, {
         method,
         headers: {
-          'Authorization': `Bearer ${accessToken}`,
+          'Authorization': accessToken,
           'Content-Type': 'application/json',
         },
         body: method !== 'GET' ? JSON.stringify(commandBody) : undefined,

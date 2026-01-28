@@ -7,6 +7,9 @@ const corsHeaders = {
 };
 
 const WHISKER_API_BASE = "https://v2.api.whisker.iothings.site";
+// Whisker v2 API requires an x-api-key header in addition to Cognito tokens.
+// This value is used by community integrations (e.g., pylitterbot) and appears to be non-secret.
+const WHISKER_API_KEY = "p7nd769px4";
 
 // Whisker API v2 device response format
 interface WhiskerDevice {
@@ -65,10 +68,10 @@ serve(async (req) => {
       .eq('platform', 'whisker')
       .single();
 
-    // Support both old format (access_token) and new Cognito format (id_token)
-    const accessToken = connection?.credentials?.id_token || connection?.credentials?.access_token;
+    // Whisker v2 expects the Cognito id_token for most device endpoints.
+    const idToken = connection?.credentials?.id_token;
     
-    if (fetchError || !accessToken) {
+    if (fetchError || !idToken) {
       return new Response(
         JSON.stringify({ error: 'Whisker not connected. Please connect in Settings.' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -86,7 +89,8 @@ serve(async (req) => {
       console.log(`[whisker-devices] Fetching robots from ${WHISKER_API_BASE}/litter-robots`);
       const robotsResponse = await fetch(`${WHISKER_API_BASE}/litter-robots`, {
         headers: {
-          'Authorization': `Bearer ${accessToken}`,
+          'Authorization': `Bearer ${idToken}`,
+          'x-api-key': WHISKER_API_KEY,
           'Content-Type': 'application/json',
         },
       });
@@ -104,8 +108,12 @@ serve(async (req) => {
         }
         
         return new Response(
-          JSON.stringify({ error: 'Failed to fetch devices from Whisker' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({
+            error: 'Failed to fetch devices from Whisker',
+            details: errorText,
+            status: robotsResponse.status,
+          }),
+          { status: robotsResponse.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
@@ -215,7 +223,8 @@ serve(async (req) => {
       const commandResponse = await fetch(`${WHISKER_API_BASE}${endpoint}`, {
         method,
         headers: {
-          'Authorization': `Bearer ${accessToken}`,
+          'Authorization': `Bearer ${idToken}`,
+          'x-api-key': WHISKER_API_KEY,
           'Content-Type': 'application/json',
         },
         body: method !== 'GET' ? JSON.stringify(commandBody) : undefined,
@@ -225,8 +234,12 @@ serve(async (req) => {
         const errorText = await commandResponse.text();
         console.error(`[whisker-devices] Command failed: ${commandResponse.status} - ${errorText}`);
         return new Response(
-          JSON.stringify({ error: 'Failed to execute command' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({
+            error: 'Failed to execute command',
+            details: errorText,
+            status: commandResponse.status,
+          }),
+          { status: commandResponse.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 

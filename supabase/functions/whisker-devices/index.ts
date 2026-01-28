@@ -54,7 +54,7 @@ serve(async (req) => {
     }
     const userId = claimsData.claims.sub;
 
-    // Get Whisker access token
+    // Get Whisker access token (now uses Cognito tokens)
     const { data: connection, error: fetchError } = await supabase
       .from('platform_connections')
       .select('credentials')
@@ -62,14 +62,17 @@ serve(async (req) => {
       .eq('platform', 'whisker')
       .single();
 
-    if (fetchError || !connection?.credentials?.access_token) {
+    // Support both old format (access_token) and new Cognito format (id_token)
+    const accessToken = connection?.credentials?.id_token || connection?.credentials?.access_token;
+    
+    if (fetchError || !accessToken) {
       return new Response(
         JSON.stringify({ error: 'Whisker not connected. Please connect in Settings.' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    const accessToken = connection.credentials.access_token;
+    // accessToken is already defined above from the Cognito tokens
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'list';
 

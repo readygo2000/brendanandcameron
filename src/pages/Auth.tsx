@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Home, Loader2 } from "lucide-react";
+import { Home, Loader2, CheckCircle2 } from "lucide-react";
 import { z } from "zod";
+import { PendingApproval } from "@/components/auth/PendingApproval";
 
 const authSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -20,6 +21,9 @@ export default function Auth() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [signupSuccess, setSignupSuccess] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
+  const [currentUserEmail, setCurrentUserEmail] = useState("");
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -27,21 +31,51 @@ export default function Auth() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (session) {
-          navigate("/");
+          // Defer the approval check
+          setTimeout(() => {
+            checkApprovalStatus(session.user.id, session.user.email || "");
+          }, 0);
+        } else {
+          setPendingApproval(false);
+          setCheckingSession(false);
         }
-        setCheckingSession(false);
       }
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        navigate("/");
+        checkApprovalStatus(session.user.id, session.user.email || "");
+      } else {
+        setCheckingSession(false);
       }
-      setCheckingSession(false);
     });
 
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  const checkApprovalStatus = async (userId: string, userEmail: string) => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('approved')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (profile?.approved) {
+        navigate("/");
+      } else {
+        setCurrentUserEmail(userEmail);
+        setPendingApproval(true);
+        setCheckingSession(false);
+      }
+    } catch (error) {
+      console.error('Error checking approval status:', error);
+      // If error checking, show pending state
+      setCurrentUserEmail(userEmail);
+      setPendingApproval(true);
+      setCheckingSession(false);
+    }
+  };
 
   const validateInput = (): boolean => {
     try {
@@ -77,8 +111,9 @@ export default function Auth() {
           : error.message,
         variant: "destructive",
       });
+      setLoading(false);
     }
-    setLoading(false);
+    // Note: loading state will be cleared when auth state changes
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -111,10 +146,7 @@ export default function Auth() {
         });
       }
     } else {
-      toast({
-        title: "Account created!",
-        description: "You can now sign in with your credentials.",
-      });
+      setSignupSuccess(true);
     }
     setLoading(false);
   };
@@ -123,6 +155,44 @@ export default function Auth() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (pendingApproval) {
+    return <PendingApproval email={currentUserEmail} />;
+  }
+
+  if (signupSuccess) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md border-device-security/50">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-device-security/10">
+              <CheckCircle2 className="h-8 w-8 text-device-security" />
+            </div>
+            <CardTitle className="text-2xl">Account Created!</CardTitle>
+            <CardDescription className="mt-2">
+              Your account has been created successfully
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-center text-sm text-muted-foreground">
+              An administrator will review and approve your account. You'll receive access once approved.
+            </p>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setSignupSuccess(false);
+                setEmail("");
+                setPassword("");
+              }}
+            >
+              Back to Sign In
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -214,6 +284,9 @@ export default function Auth() {
                       autoComplete="new-password"
                     />
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    New accounts require admin approval before access is granted.
+                  </p>
                   <Button type="submit" className="w-full" disabled={loading}>
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Create Account

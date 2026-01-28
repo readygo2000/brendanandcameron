@@ -18,11 +18,14 @@ import {
   Sun,
   RefreshCw,
   Loader2,
-  Cat
+  Cat,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
+import { UserManagement } from "@/components/admin/UserManagement";
+import { PendingApproval } from "@/components/auth/PendingApproval";
 
 interface PlatformConnection {
   id: string;
@@ -61,6 +64,8 @@ export default function Settings() {
   const [whiskerPassword, setWhiskerPassword] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [syncing, setSyncing] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -71,8 +76,10 @@ export default function Settings() {
         if (!session) {
           navigate("/auth");
         } else {
-          setLoading(false);
-          setTimeout(() => fetchConnections(), 0);
+          setTimeout(() => {
+            checkUserStatus(session.user.id);
+            fetchConnections();
+          }, 0);
         }
       }
     );
@@ -82,7 +89,7 @@ export default function Settings() {
       if (!session) {
         navigate("/auth");
       } else {
-        setLoading(false);
+        checkUserStatus(session.user.id);
         fetchConnections();
       }
     });
@@ -94,6 +101,28 @@ export default function Settings() {
     const isDark = document.documentElement.classList.contains("dark");
     setDarkMode(isDark);
   }, []);
+
+  const checkUserStatus = async (userId: string) => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('approved')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      const { data: roles } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
+      setIsApproved(profile?.approved ?? false);
+      setIsAdmin(roles?.some(r => r.role === 'admin') ?? false);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error checking user status:', error);
+      setLoading(false);
+    }
+  };
 
   const fetchConnections = async () => {
     const { data, error } = await supabase
@@ -240,14 +269,32 @@ export default function Settings() {
     return null;
   }
 
+  // Show pending approval page if not approved
+  if (isApproved === false) {
+    return <PendingApproval email={session.user.email || ""} />;
+  }
+
   return (
     <AppLayout>
       <div className="space-y-6 animate-slide-up">
         {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Settings</h1>
-          <p className="text-muted-foreground">Manage your account and connected platforms</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Settings</h1>
+            <p className="text-muted-foreground">Manage your account and connected platforms</p>
+          </div>
+          {isAdmin && (
+            <Badge className="bg-primary/10 text-primary border-primary/20">
+              <Shield className="h-3 w-3 mr-1" />
+              Admin
+            </Badge>
+          )}
         </div>
+
+        {/* Admin User Management */}
+        {isAdmin && (
+          <UserManagement />
+        )}
 
         {/* Appearance */}
         <Card>

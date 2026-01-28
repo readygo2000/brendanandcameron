@@ -31,7 +31,11 @@ export function UserManagement() {
   const { toast } = useToast();
 
   useEffect(() => {
-    fetchUsers();
+    // Delay initial fetch to ensure auth session is available
+    const timer = setTimeout(() => {
+      fetchUsers();
+    }, 100);
+    return () => clearTimeout(timer);
   }, []);
 
   const fetchUsers = async () => {

@@ -95,7 +95,7 @@ export default function Settings() {
       }
     }
 
-    return error instanceof Error ? error.message : "Failed to connect to Whisker";
+    return error instanceof Error ? error.message : "Request failed";
   };
 
   useEffect(() => {
@@ -260,12 +260,14 @@ export default function Settings() {
     setSyncing(platformId);
     try {
       if (platformId === 'whisker') {
-        const { data, error } = await supabase.functions.invoke('whisker-devices', {
+        const { data, error, response } = await supabase.functions.invoke('whisker-devices', {
           headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
           body: { action: 'list' },
         });
 
-        if (error) throw error;
+        if (error) {
+          throw new Error(await getFunctionInvokeErrorMessage(error, response));
+        }
 
         if (data?.devices) {
           toast({

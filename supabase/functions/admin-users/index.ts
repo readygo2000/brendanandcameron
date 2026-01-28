@@ -1,0 +1,173 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+};
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    
+    // Get auth header
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      throw new Error('No authorization header');
+    }
+
+    // Create client with user's token to verify they're authenticated
+    const supabaseUser = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: { user }, error: authError } = await supabaseUser.auth.getUser();
+    if (authError || !user) {
+      throw new Error('Not authenticated');
+    }
+
+    // Create admin client for privileged operations
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Check if user is admin using the security definer function
+    const { data: isAdmin, error: roleError } = await supabaseAdmin.rpc('has_role', {
+      _user_id: user.id,
+      _role: 'admin'
+    });
+
+    if (roleError || !isAdmin) {
+      console.log('Role check failed:', roleError, 'isAdmin:', isAdmin);
+      throw new Error('Not authorized - admin access required');
+    }
+
+    const { action, userId, approved } = await req.json();
+    console.log('Admin action:', action, 'userId:', userId, 'approved:', approved);
+
+    switch (action) {
+      case 'list_pending': {
+        // Get all pending users
+        const { data: profiles, error } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .eq('approved', false)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        
+        return new Response(JSON.stringify({ success: true, users: profiles }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'list_all': {
+        // Get all users with their roles
+        const { data: profiles, error } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Get roles for each user
+        const { data: roles } = await supabaseAdmin
+          .from('user_roles')
+          .select('*');
+
+        const usersWithRoles = profiles?.map(profile => ({
+          ...profile,
+          roles: roles?.filter(r => r.user_id === profile.user_id).map(r => r.role) || []
+        }));
+        
+        return new Response(JSON.stringify({ success: true, users: usersWithRoles }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'approve': {
+        if (!userId) throw new Error('userId is required');
+        
+        const { error } = await supabaseAdmin
+          .from('profiles')
+          .update({ approved: true })
+          .eq('user_id', userId);
+
+        if (error) throw error;
+        
+        console.log('User approved:', userId);
+        return new Response(JSON.stringify({ success: true, message: 'User approved' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'revoke': {
+        if (!userId) throw new Error('userId is required');
+        
+        const { error } = await supabaseAdmin
+          .from('profiles')
+          .update({ approved: false })
+          .eq('user_id', userId);
+
+        if (error) throw error;
+        
+        console.log('User access revoked:', userId);
+        return new Response(JSON.stringify({ success: true, message: 'User access revoked' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'make_admin': {
+        if (!userId) throw new Error('userId is required');
+        
+        const { error } = await supabaseAdmin
+          .from('user_roles')
+          .insert({ user_id: userId, role: 'admin' });
+
+        if (error && error.code !== '23505') throw error; // Ignore duplicate key error
+        
+        return new Response(JSON.stringify({ success: true, message: 'User is now admin' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'remove_admin': {
+        if (!userId) throw new Error('userId is required');
+        
+        // Don't allow removing own admin role
+        if (userId === user.id) {
+          throw new Error("You cannot remove your own admin role");
+        }
+        
+        const { error } = await supabaseAdmin
+          .from('user_roles')
+          .delete()
+          .eq('user_id', userId)
+          .eq('role', 'admin');
+
+        if (error) throw error;
+        
+        return new Response(JSON.stringify({ success: true, message: 'Admin role removed' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      default:
+        throw new Error(`Unknown action: ${action}`);
+    }
+  } catch (error) {
+    console.error('Admin users error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    return new Response(
+      JSON.stringify({ success: false, error: errorMessage }),
+      { 
+        status: errorMessage.includes('Not authorized') ? 403 : 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    );
+  }
+});

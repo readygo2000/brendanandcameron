@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Search, Filter, RefreshCw, Loader2 } from "lucide-react";
 import { DeviceCategory } from "@/lib/types";
 import { Session } from "@supabase/supabase-js";
+import { PendingApproval } from "@/components/auth/PendingApproval";
 
 interface DbDevice {
   id: string;
@@ -51,6 +52,7 @@ export default function Devices() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRoom, setSelectedRoom] = useState("All Rooms");
   const [selectedCategory, setSelectedCategory] = useState<DeviceCategory | "all">("all");
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -81,8 +83,10 @@ export default function Devices() {
         if (!session) {
           navigate("/auth");
         } else {
-          setLoading(false);
-          setTimeout(() => fetchDevices(), 0);
+          setTimeout(() => {
+            checkApprovalStatus(session.user.id);
+            fetchDevices();
+          }, 0);
         }
       }
     );
@@ -92,13 +96,30 @@ export default function Devices() {
       if (!session) {
         navigate("/auth");
       } else {
-        setLoading(false);
+        checkApprovalStatus(session.user.id);
         fetchDevices();
       }
     });
 
     return () => subscription.unsubscribe();
   }, [navigate, fetchDevices]);
+
+  const checkApprovalStatus = async (userId: string) => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('approved')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      setIsApproved(profile?.approved ?? false);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error checking approval status:', error);
+      setIsApproved(false);
+      setLoading(false);
+    }
+  };
 
   const handleDeviceToggle = (deviceId: string, newState: boolean) => {
     setDevices(prev => prev.map(device => {
@@ -227,6 +248,11 @@ export default function Devices() {
 
   if (!session) {
     return null;
+  }
+
+  // Show pending approval page if not approved
+  if (isApproved === false) {
+    return <PendingApproval email={session.user.email || ""} />;
   }
 
   return (

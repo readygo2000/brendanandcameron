@@ -9,11 +9,13 @@ import { DeviceSummary } from "@/components/dashboard/DeviceSummary";
 import { mockDevices, MockDevice } from "@/lib/mockData";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
+import { PendingApproval } from "@/components/auth/PendingApproval";
 
 const Index = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [devices, setDevices] = useState<MockDevice[]>(mockDevices);
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -22,9 +24,10 @@ const Index = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setSession(session);
-        setLoading(false);
         if (!session) {
           navigate("/auth");
+        } else {
+          setTimeout(() => checkApprovalStatus(session.user.id), 0);
         }
       }
     );
@@ -32,14 +35,32 @@ const Index = () => {
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLoading(false);
       if (!session) {
         navigate("/auth");
+      } else {
+        checkApprovalStatus(session.user.id);
       }
     });
 
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  const checkApprovalStatus = async (userId: string) => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('approved')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      setIsApproved(profile?.approved ?? false);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error checking approval status:', error);
+      setIsApproved(false);
+      setLoading(false);
+    }
+  };
 
   const handleDeviceToggle = (deviceId: string, newState: boolean) => {
     setDevices(prev => prev.map(device => {
@@ -91,6 +112,11 @@ const Index = () => {
 
   if (!session) {
     return null;
+  }
+
+  // Show pending approval page if not approved
+  if (isApproved === false) {
+    return <PendingApproval email={session.user.email || ""} />;
   }
 
   // Get featured devices (first 4 for dashboard)

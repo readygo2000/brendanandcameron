@@ -60,9 +60,12 @@ serve(async (req) => {
   try {
     // Validate authorization
     const authHeader = req.headers.get('Authorization');
+    console.log(`[whisker-auth] Authorization header present: ${!!authHeader}, starts with Bearer: ${authHeader?.startsWith('Bearer ')}`);
+    
     if (!authHeader?.startsWith('Bearer ')) {
+      console.error('[whisker-auth] Missing or invalid Authorization header');
       return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
+        JSON.stringify({ error: 'Unauthorized - missing or invalid Authorization header' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

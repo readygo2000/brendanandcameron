@@ -23,6 +23,7 @@ const WHISKER_FIREBASE_API_KEY =
   "AIzaSyCxrfSN4pMN_xM8-uYb35E6fvFVc3daBJE";
 
 const FIREBASE_VERIFY_CUSTOM_TOKEN_URL = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyCustomToken?key=${WHISKER_FIREBASE_API_KEY}`;
+const FIREBASE_VERIFY_PASSWORD_URL = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyPassword?key=${WHISKER_FIREBASE_API_KEY}`;
 const FIREBASE_REFRESH_TOKEN_URL = `https://securetoken.googleapis.com/v1/token?key=${WHISKER_FIREBASE_API_KEY}`;
 
 interface WhiskerAuthRequest {
@@ -41,6 +42,13 @@ interface FirebaseTokenResponse {
   idToken: string;
   refreshToken: string;
   expiresIn: string;
+}
+
+interface FirebasePasswordResponse {
+  idToken: string;
+  refreshToken: string;
+  expiresIn: string;
+  localId?: string;
 }
 
 serve(async (req) => {
@@ -104,49 +112,92 @@ serve(async (req) => {
         }),
       });
 
-      if (!whiskerResponse.ok) {
-        const errorText = await whiskerResponse.text();
-        console.error(`[whisker-auth] Whisker login failed: ${whiskerResponse.status} - ${errorText}`);
+      let tokenData: FirebaseTokenResponse | FirebasePasswordResponse | null = null;
+      let whiskerUserId: string | undefined = undefined;
 
-        // Preserve upstream status so the UI can distinguish invalid creds vs gateway/WAF blocks.
+      if (whiskerResponse.ok) {
+        const whiskerData: WhiskerLoginResponse = await whiskerResponse.json();
+        whiskerUserId = whiskerData.userId;
+        console.log(`[whisker-auth] Step 1 complete: Got custom token from Whisker`);
+
+        // Step 2: Exchange custom token for Firebase credentials
+        console.log(`[whisker-auth] Step 2: Exchanging custom token for Firebase credentials`);
+        const firebaseResponse = await fetch(FIREBASE_VERIFY_CUSTOM_TOKEN_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'User-Agent': WHISKER_USER_AGENT,
+          },
+          body: JSON.stringify({
+            token: whiskerData.token,
+            returnSecureToken: true,
+          }),
+        });
+
+        if (!firebaseResponse.ok) {
+          const errorText = await firebaseResponse.text();
+          console.error(`[whisker-auth] Firebase token exchange failed: ${firebaseResponse.status} - ${errorText}`);
+          return new Response(
+            JSON.stringify({ error: 'Failed to authenticate with Whisker service. Please try again.', upstream: { status: firebaseResponse.status, body: errorText } }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        tokenData = await firebaseResponse.json();
+        console.log(`[whisker-auth] Step 2 complete: Got Firebase credentials (custom token exchange)`);
+      } else {
         const status = whiskerResponse.status;
-        let message = 'Whisker login failed.';
-        if (status === 401) message = 'Invalid Whisker credentials. Please check your email and password.';
-        if (status === 403) message = 'Whisker rejected this login attempt (403 Forbidden). This is usually a server-side block; try again, or we may need to adjust the login request further.';
+        const errorText = await whiskerResponse.text();
+        console.error(`[whisker-auth] Whisker login failed: ${status} - ${errorText}`);
 
-        return new Response(
-          JSON.stringify({ error: message, upstream: { status, body: errorText } }),
-          { status: status || 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        // If Whisker’s AWS endpoint blocks server requests (403), try direct Firebase email/password.
+        if (status === 403) {
+          console.log(`[whisker-auth] Step 1 fallback: 403 from Whisker login; trying Firebase verifyPassword`);
+          const firebasePasswordResponse = await fetch(FIREBASE_VERIFY_PASSWORD_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': WHISKER_USER_AGENT,
+            },
+            body: JSON.stringify({
+              email: body.email,
+              password: body.password,
+              returnSecureToken: true,
+            }),
+          });
+
+          if (!firebasePasswordResponse.ok) {
+            const fpText = await firebasePasswordResponse.text();
+            console.error(`[whisker-auth] Firebase verifyPassword failed: ${firebasePasswordResponse.status} - ${fpText}`);
+            return new Response(
+              JSON.stringify({ error: 'Whisker login failed (403) and Firebase password login also failed. Please verify credentials and try again.', upstream: { whisker: { status, body: errorText }, firebase: { status: firebasePasswordResponse.status, body: fpText } } }),
+              { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          }
+
+          tokenData = await firebasePasswordResponse.json();
+          whiskerUserId = (tokenData as FirebasePasswordResponse).localId;
+          console.log(`[whisker-auth] Step 1 fallback complete: Got Firebase credentials (verifyPassword)`);
+        } else {
+          let message = 'Whisker login failed.';
+          if (status === 401) message = 'Invalid Whisker credentials. Please check your email and password.';
+          if (status === 403) message = 'Whisker rejected this login attempt (403 Forbidden).';
+          return new Response(
+            JSON.stringify({ error: message, upstream: { status, body: errorText } }),
+            { status: status || 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
       }
 
-      const whiskerData: WhiskerLoginResponse = await whiskerResponse.json();
-      console.log(`[whisker-auth] Step 1 complete: Got custom token from Whisker`);
-
-      // Step 2: Exchange custom token for Firebase credentials
-      console.log(`[whisker-auth] Step 2: Exchanging custom token for Firebase credentials`);
-      const firebaseResponse = await fetch(FIREBASE_VERIFY_CUSTOM_TOKEN_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          token: whiskerData.token,
-          returnSecureToken: true,
-        }),
-      });
-
-      if (!firebaseResponse.ok) {
-        const errorData = await firebaseResponse.json();
-        console.error(`[whisker-auth] Firebase token exchange failed: ${firebaseResponse.status} - ${JSON.stringify(errorData)}`);
+      if (!tokenData?.idToken || !tokenData?.refreshToken || !tokenData?.expiresIn) {
+        console.error('[whisker-auth] Missing Firebase token fields in response');
         return new Response(
-          JSON.stringify({ error: 'Failed to authenticate with Whisker service. Please try again.' }),
+          JSON.stringify({ error: 'Unexpected authentication response from Whisker.' }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-
-      const tokenData: FirebaseTokenResponse = await firebaseResponse.json();
-      console.log(`[whisker-auth] Step 2 complete: Got Firebase credentials`);
 
       // Store credentials securely
       const expiresIn = parseInt(tokenData.expiresIn, 10);
@@ -159,7 +210,7 @@ serve(async (req) => {
             access_token: tokenData.idToken,
             refresh_token: tokenData.refreshToken,
             expires_at: Date.now() + (expiresIn * 1000),
-            whisker_user_id: whiskerData.userId,
+            whisker_user_id: whiskerUserId,
           },
           connected: true,
           last_sync: new Date().toISOString(),

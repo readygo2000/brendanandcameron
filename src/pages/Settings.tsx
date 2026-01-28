@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";
 import { PendingApproval } from "@/components/auth/PendingApproval";
+import { fetchLitterRobots } from "@/lib/whiskerClient";
 
 interface PlatformConnection {
   id: string;
@@ -260,49 +261,74 @@ export default function Settings() {
     setSyncing(platformId);
     try {
       if (platformId === 'whisker') {
-        const { data, error, response } = await supabase.functions.invoke('whisker-devices', {
-          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
-          body: { action: 'list' },
-        });
-
-        if (error) {
-          throw new Error(await getFunctionInvokeErrorMessage(error, response));
-        }
-
-        if (data?.error) {
-          // Check for known API blocking patterns
-          const errorMsg = data.error?.toLowerCase() || '';
-          const isBlocked = data.status === 403 || errorMsg.includes('forbidden') || errorMsg.includes('invalid key');
+        // Use client-side API call (bypasses server blocking)
+        const result = await fetchLitterRobots();
+        
+        if (result.error) {
+          // Check for CORS or blocking issues
+          const errorMsg = result.error.toLowerCase();
+          const isCorsOrBlocked = errorMsg.includes('cors') || 
+                                   errorMsg.includes('network') || 
+                                   errorMsg.includes('failed to fetch');
           
-          if (isBlocked) {
+          if (isCorsOrBlocked) {
             toast({
-              title: "Whisker API Limitation",
-              description: "Whisker's servers are currently blocking this request. Your credentials are saved and we'll retry automatically. This is a known limitation with third-party integrations.",
+              title: "Browser Restriction",
+              description: "The Whisker API is blocking browser requests (CORS). This requires a native mobile app to work. Would you like to set that up instead?",
               variant: "destructive",
             });
             return;
           }
-          throw new Error(data.error);
+          throw new Error(result.error);
         }
 
-        if (data?.devices) {
+        if (result.devices) {
+          // Save devices to database
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            for (const robot of result.devices) {
+              await supabase
+                .from('devices')
+                .upsert({
+                  user_id: user.id,
+                  platform: 'whisker',
+                  external_id: robot.litterRobotId,
+                  name: robot.litterRobotNickname || `LitterRobot ${robot.litterRobotSerial}`,
+                  category: 'pet',
+                  status: robot.unitStatus === 'RDY' ? 'online' : 'offline',
+                  state: {
+                    unitStatus: robot.unitStatus,
+                    cycleCount: robot.cycleCount,
+                    litterLevel: robot.litterLevel,
+                    nightLightActive: robot.nightLightActive,
+                    panelLockActive: robot.panelLockActive,
+                    sleepModeActive: robot.sleepModeActive,
+                    cleanCycleWaitTimeMinutes: robot.cleanCycleWaitTimeMinutes,
+                  },
+                  last_updated: new Date().toISOString(),
+                }, { onConflict: 'external_id' });
+            }
+            
+            // Update last_sync on platform connection
+            await supabase
+              .from('platform_connections')
+              .update({ last_sync: new Date().toISOString() })
+              .eq('platform', 'whisker')
+              .eq('user_id', user.id);
+          }
+
           toast({
             title: "Sync Complete",
-            description: `Found ${data.devices.length} LitterRobot device(s)`,
+            description: `Found ${result.devices.length} LitterRobot device(s)`,
           });
         }
       }
       await fetchConnections();
     } catch (error) {
       console.error('Sync error:', error);
-      const errorMessage = error instanceof Error ? error.message : "Failed to sync devices";
-      const isApiBlocked = errorMessage.includes('403') || errorMessage.toLowerCase().includes('forbidden');
-      
       toast({
-        title: isApiBlocked ? "Whisker API Limitation" : "Sync Failed",
-        description: isApiBlocked 
-          ? "Whisker's API is blocking server-side requests. Your account is connected, but device sync requires Whisker to allow third-party access."
-          : errorMessage,
+        title: "Sync Failed",
+        description: error instanceof Error ? error.message : "Failed to sync devices",
         variant: "destructive",
       });
     } finally {

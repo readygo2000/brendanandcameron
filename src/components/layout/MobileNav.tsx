@@ -4,7 +4,8 @@ import {
   Lightbulb, 
   Wand2, 
   Calendar, 
-  Settings 
+  Settings,
+  BookOpen
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ const navItems = [
   { path: "/", label: "Home", icon: LayoutDashboard },
   { path: "/devices", label: "Devices", icon: Lightbulb },
   { path: "/automations", label: "Auto", icon: Wand2 },
-  { path: "/schedule", label: "Schedule", icon: Calendar },
+  { path: "/guide", label: "Guide", icon: BookOpen },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

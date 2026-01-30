@@ -29,28 +29,28 @@ const categoryConfig: Record<DeviceCategory, {
 }> = {
   lights: {
     icon: Lightbulb,
-    colorClass: "text-device-lights",
-    bgClass: "bg-device-lights-muted border-device-lights/20",
+    colorClass: "text-device-lights-foreground",
+    bgClass: "bg-device-lights-muted border-3 border-device-lights shadow-[4px_4px_0px_hsl(var(--device-lights))]",
   },
   climate: {
     icon: Thermometer,
     colorClass: "text-device-climate",
-    bgClass: "bg-device-climate-muted border-device-climate/20",
+    bgClass: "bg-device-climate-muted border-3 border-device-climate shadow-[4px_4px_0px_hsl(var(--device-climate))]",
   },
   security: {
     icon: Shield,
     colorClass: "text-device-security",
-    bgClass: "bg-device-security-muted border-device-security/20",
+    bgClass: "bg-device-security-muted border-3 border-device-security shadow-[4px_4px_0px_hsl(var(--device-security))]",
   },
   plugs: {
     icon: Plug,
     colorClass: "text-device-plugs",
-    bgClass: "bg-device-plugs-muted border-device-plugs/20",
+    bgClass: "bg-device-plugs-muted border-3 border-device-plugs shadow-[4px_4px_0px_hsl(var(--device-plugs))]",
   },
   pet: {
     icon: Cat,
     colorClass: "text-device-pet",
-    bgClass: "bg-device-pet-muted border-device-pet/20",
+    bgClass: "bg-device-pet-muted border-3 border-device-pet shadow-[4px_4px_0px_hsl(var(--device-pet))]",
   },
 };
 
@@ -68,7 +68,7 @@ export function DeviceCard({ device, onToggle }: DeviceCardProps) {
 
   return (
     <Card className={cn(
-      "border-2 transition-all duration-200 hover:shadow-md",
+      "transition-all duration-200 hover:translate-x-1 hover:translate-y-1 hover:shadow-none",
       config.bgClass,
       device.status === "offline" && "opacity-60"
     )}>

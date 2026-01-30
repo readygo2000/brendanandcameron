@@ -21,7 +21,7 @@ export function MobileNav() {
   const navigate = useNavigate();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t-3 border-foreground bg-card">
       <div className="flex items-center justify-around py-2">
         {navItems.map((item) => {
           const isActive = location.pathname === item.path;
@@ -30,17 +30,19 @@ export function MobileNav() {
               key={item.path}
               onClick={() => navigate(item.path)}
               className={cn(
-                "flex flex-col items-center gap-1 px-3 py-2 transition-colors",
+                "flex flex-col items-center gap-1 px-3 py-2 transition-all",
                 isActive 
-                  ? "text-primary" 
+                  ? "text-primary scale-110" 
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <item.icon className={cn(
-                "h-5 w-5 transition-transform",
-                isActive && "scale-110"
-              )} />
-              <span className="text-xs font-medium">{item.label}</span>
+              <div className={cn(
+                "p-2 transition-all",
+                isActive && "bg-accent border-2 border-foreground shadow-[2px_2px_0px_hsl(var(--foreground))]"
+              )}>
+                <item.icon className="h-5 w-5" />
+              </div>
+              <span className="text-xs font-bold uppercase">{item.label}</span>
             </button>
           );
         })}

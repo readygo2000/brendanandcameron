@@ -7,7 +7,8 @@ import {
   Calendar, 
   Settings,
   LogOut,
-  Home
+  Home,
+  BookOpen
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ const navItems = [
   { path: "/devices", label: "Devices", icon: Lightbulb },
   { path: "/automations", label: "Automations", icon: Wand2 },
   { path: "/schedule", label: "Schedule", icon: Calendar },
+  { path: "/guide", label: "Guide", icon: BookOpen },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

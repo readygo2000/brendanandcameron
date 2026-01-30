@@ -1,0 +1,317 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Search, Plus, Pencil, Trash2, Save, X, GripVertical, BookOpen } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface GuideSection {
+  id: string;
+  title: string;
+  content: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export default function Guide() {
+  const { loading: authLoading, isAdmin } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newContent, setNewContent] = useState("");
+
+  // Fetch guide sections
+  const { data: sections = [], isLoading } = useQuery({
+    queryKey: ['guide-sections'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('guide_sections')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      
+      if (error) throw error;
+      return data as GuideSection[];
+    },
+  });
+
+  // Filter sections based on search
+  const filteredSections = useMemo(() => {
+    if (!searchQuery.trim()) return sections;
+    
+    const query = searchQuery.toLowerCase();
+    return sections.filter(section => 
+      section.title.toLowerCase().includes(query) ||
+      section.content.toLowerCase().includes(query)
+    );
+  }, [sections, searchQuery]);
+
+  // Highlight matching text
+  const highlightText = (text: string, query: string) => {
+    if (!query.trim()) return text;
+    
+    const parts = text.split(new RegExp(`(${query})`, 'gi'));
+    return parts.map((part, i) => 
+      part.toLowerCase() === query.toLowerCase() 
+        ? <mark key={i} className="bg-accent text-accent-foreground px-0.5">{part}</mark>
+        : part
+    );
+  };
+
+  // Add mutation
+  const addMutation = useMutation({
+    mutationFn: async ({ title, content }: { title: string; content: string }) => {
+      const maxOrder = sections.reduce((max, s) => Math.max(max, s.sort_order), -1);
+      const { error } = await supabase
+        .from('guide_sections')
+        .insert({ title, content, sort_order: maxOrder + 1 });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['guide-sections'] });
+      setIsAdding(false);
+      setNewTitle("");
+      setNewContent("");
+      toast({ title: "Section added", description: "Guide section has been created." });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Update mutation
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, title, content }: { id: string; title: string; content: string }) => {
+      const { error } = await supabase
+        .from('guide_sections')
+        .update({ title, content })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['guide-sections'] });
+      setEditingId(null);
+      toast({ title: "Section updated", description: "Guide section has been saved." });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('guide_sections')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['guide-sections'] });
+      toast({ title: "Section deleted", description: "Guide section has been removed." });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const startEditing = (section: GuideSection) => {
+    setEditingId(section.id);
+    setEditTitle(section.title);
+    setEditContent(section.content);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditTitle("");
+    setEditContent("");
+  };
+
+  const saveEdit = () => {
+    if (!editingId || !editTitle.trim() || !editContent.trim()) return;
+    updateMutation.mutate({ id: editingId, title: editTitle, content: editContent });
+  };
+
+  const handleAdd = () => {
+    if (!newTitle.trim() || !newContent.trim()) return;
+    addMutation.mutate({ title: newTitle, content: newContent });
+  };
+
+  if (authLoading || isLoading) {
+    return (
+      <AppLayout>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-muted-foreground">Loading...</div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-black uppercase tracking-tight text-foreground">
+              Guest Guide
+            </h1>
+            <p className="text-muted-foreground">Everything you need to know about your stay</p>
+          </div>
+          
+          {isAdmin && (
+            <Button onClick={() => setIsAdding(true)} disabled={isAdding}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Section
+            </Button>
+          )}
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search the guide..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+
+        {/* Add New Section Form */}
+        {isAdding && isAdmin && (
+          <Card className="border-primary">
+            <CardHeader>
+              <CardTitle className="text-lg">New Section</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Input
+                placeholder="Section title..."
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+              />
+              <Textarea
+                placeholder="Section content... (supports basic formatting with blank lines for paragraphs)"
+                value={newContent}
+                onChange={(e) => setNewContent(e.target.value)}
+                rows={6}
+                className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
+              />
+              <div className="flex gap-2">
+                <Button onClick={handleAdd} disabled={addMutation.isPending}>
+                  <Save className="h-4 w-4 mr-2" />
+                  Save
+                </Button>
+                <Button variant="outline" onClick={() => { setIsAdding(false); setNewTitle(""); setNewContent(""); }}>
+                  <X className="h-4 w-4 mr-2" />
+                  Cancel
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Guide Sections */}
+        <ScrollArea className="h-[calc(100vh-320px)]">
+          <div className="space-y-4 pr-4">
+            {filteredSections.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                  <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
+                  {searchQuery ? (
+                    <>
+                      <h3 className="font-bold text-lg">No results found</h3>
+                      <p className="text-muted-foreground">Try a different search term</p>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="font-bold text-lg">No guide sections yet</h3>
+                      <p className="text-muted-foreground">
+                        {isAdmin ? "Add your first section to get started" : "Check back later for helpful information"}
+                      </p>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              filteredSections.map((section) => (
+                <Card key={section.id}>
+                  {editingId === section.id ? (
+                    <CardContent className="space-y-4 pt-6">
+                      <Input
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Section title..."
+                      />
+                      <Textarea
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        rows={6}
+                        className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
+                      />
+                      <div className="flex gap-2">
+                        <Button onClick={saveEdit} disabled={updateMutation.isPending}>
+                          <Save className="h-4 w-4 mr-2" />
+                          Save
+                        </Button>
+                        <Button variant="outline" onClick={cancelEditing}>
+                          <X className="h-4 w-4 mr-2" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </CardContent>
+                  ) : (
+                    <>
+                      <CardHeader className="flex flex-row items-start justify-between space-y-0">
+                        <CardTitle className="text-lg font-bold">
+                          {highlightText(section.title, searchQuery)}
+                        </CardTitle>
+                        {isAdmin && (
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => startEditing(section)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => deleteMutation.mutate(section.id)}
+                              disabled={deleteMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        )}
+                      </CardHeader>
+                      <CardContent>
+                        <div className="whitespace-pre-wrap text-muted-foreground">
+                          {highlightText(section.content, searchQuery)}
+                        </div>
+                      </CardContent>
+                    </>
+                  )}
+                </Card>
+              ))
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+    </AppLayout>
+  );
+}

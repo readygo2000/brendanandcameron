@@ -206,17 +206,14 @@ export default function Auth() {
             <Home className="h-7 w-7 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Home Control</h1>
+            <h1 className="text-2xl font-bold text-foreground">Cottage Control</h1>
             <p className="text-sm text-muted-foreground">Automation Center</p>
           </div>
         </div>
 
         <Card className="border-2">
           <CardHeader className="text-center">
-            <CardTitle>Welcome</CardTitle>
-            <CardDescription>
-              Sign in to control your smart home
-            </CardDescription>
+            <CardTitle>Welcome to the Cottage</CardTitle>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="signin" className="w-full">

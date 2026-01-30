@@ -3,17 +3,17 @@ import {
   LayoutDashboard, 
   Lightbulb, 
   Wand2, 
-  Calendar, 
   Settings,
-  BookOpen
+  BookOpen,
+  Train
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { path: "/", label: "Home", icon: LayoutDashboard },
   { path: "/devices", label: "Devices", icon: Lightbulb },
-  { path: "/automations", label: "Auto", icon: Wand2 },
   { path: "/guide", label: "Guide", icon: BookOpen },
+  { path: "/transit", label: "Transit", icon: Train },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

@@ -50,10 +50,9 @@ export default function Transit() {
           <CardContent>
             <div className="w-full overflow-hidden border-3 border-foreground bg-background">
               <iframe
-                src="http://www.transitchicago.com/diydisplay/?s1=59&n1=126+-+Jackson+%26+Racine&s2=436&n2=20+-+Madison+%26+Racine+&s3=40470&size=small&alerts=126,20,Blue&w=0&tto=n"
+                src="https://www.transitchicago.com/diydisplay/?s1=59&n1=126+-+Jackson+%26+Racine&s2=436&n2=20+-+Madison+%26+Racine+&s3=40470&size=small&alerts=126,20,Blue&w=0&tto=n"
                 title="CTA Live Arrivals"
                 className="w-full min-h-[400px] border-0"
-                sandbox="allow-scripts allow-same-origin"
               />
             </div>
           </CardContent>

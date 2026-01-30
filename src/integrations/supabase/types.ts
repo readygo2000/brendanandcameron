@@ -118,6 +118,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          access_expires_at: string | null
           approved: boolean
           created_at: string
           email: string
@@ -126,6 +127,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          access_expires_at?: string | null
           approved?: boolean
           created_at?: string
           email: string
@@ -134,6 +136,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          access_expires_at?: string | null
           approved?: boolean
           created_at?: string
           email?: string
@@ -176,6 +179,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_access_valid: { Args: { _user_id: string }; Returns: boolean }
       is_user_approved: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {

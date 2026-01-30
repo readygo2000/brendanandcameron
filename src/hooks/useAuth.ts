@@ -63,12 +63,19 @@ export function useAuth(redirectOnUnauthenticated = true) {
 
   const checkUserStatus = async (userId: string) => {
     try {
-      // Check if user is approved
+      // Check if user is approved and access is valid (not expired)
       const { data: profile } = await supabase
         .from('profiles')
-        .select('approved')
+        .select('approved, access_expires_at')
         .eq('user_id', userId)
         .maybeSingle();
+
+      // Check if access has expired
+      const isExpired = profile?.access_expires_at 
+        ? new Date(profile.access_expires_at) < new Date()
+        : false;
+      
+      const isApproved = profile?.approved && !isExpired;
 
       // Check if user is admin
       const { data: roles } = await supabase
@@ -80,7 +87,7 @@ export function useAuth(redirectOnUnauthenticated = true) {
 
       setAuthState(prev => ({
         ...prev,
-        isApproved: profile?.approved ?? false,
+        isApproved,
         isAdmin,
         loading: false,
       }));

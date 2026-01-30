@@ -63,7 +63,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <Home className="h-6 w-6 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="font-black text-lg text-foreground uppercase tracking-tight">Home Control</h1>
+                <h1 className="font-black text-lg text-foreground uppercase tracking-tight">Cottage Control</h1>
                 <p className="text-xs text-foreground/70 uppercase tracking-wide">Automation Center</p>
               </div>
             </div>

@@ -48,33 +48,35 @@ export function AppLayout({ children }: AppLayoutProps) {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background memphis-dots">
       {/* Desktop Sidebar */}
       {!isMobile && (
-        <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r border-border bg-card">
+        <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r-3 border-foreground bg-sidebar">
           <div className="flex h-full flex-col">
             {/* Logo */}
-            <div className="flex items-center gap-3 border-b border-border px-6 py-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-                <Home className="h-5 w-5 text-primary-foreground" />
+            <div className="flex items-center gap-3 border-b-3 border-foreground px-6 py-5 bg-accent">
+              <div className="flex h-12 w-12 items-center justify-center border-3 border-foreground bg-primary shadow-[4px_4px_0px_hsl(var(--foreground))]">
+                <Home className="h-6 w-6 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="font-semibold text-foreground">Home Control</h1>
-                <p className="text-xs text-muted-foreground">Automation Center</p>
+                <h1 className="font-black text-lg text-foreground uppercase tracking-tight">Home Control</h1>
+                <p className="text-xs text-foreground/70 uppercase tracking-wide">Automation Center</p>
               </div>
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 space-y-1 px-3 py-4">
+            <nav className="flex-1 space-y-2 px-3 py-4 bg-sidebar">
               {navItems.map((item) => {
                 const isActive = location.pathname === item.path;
                 return (
                   <Button
                     key={item.path}
-                    variant={isActive ? "secondary" : "ghost"}
+                    variant={isActive ? "default" : "ghost"}
                     className={cn(
                       "w-full justify-start gap-3 px-4",
-                      isActive && "bg-primary/10 text-primary hover:bg-primary/15"
+                      isActive 
+                        ? "bg-secondary text-secondary-foreground" 
+                        : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground border-transparent"
                     )}
                     onClick={() => navigate(item.path)}
                   >
@@ -86,10 +88,10 @@ export function AppLayout({ children }: AppLayoutProps) {
             </nav>
 
             {/* Logout */}
-            <div className="border-t border-border p-3">
+            <div className="border-t-3 border-foreground p-3 bg-destructive/10">
               <Button
                 variant="ghost"
-                className="w-full justify-start gap-3 px-4 text-muted-foreground hover:text-destructive"
+                className="w-full justify-start gap-3 px-4 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent"
                 onClick={handleLogout}
               >
                 <LogOut className="h-5 w-5" />

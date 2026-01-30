@@ -131,15 +131,15 @@ const Index = () => {
           <p className="text-muted-foreground">Welcome back! Here's your home at a glance.</p>
         </div>
 
-        {/* Device Summary */}
-        <section>
-          <DeviceSummary />
-        </section>
-
         {/* Quick Actions */}
         <section>
           <h2 className="mb-4 text-lg font-semibold text-foreground">Quick Actions</h2>
           <QuickActions onAction={handleQuickAction} />
+        </section>
+
+        {/* Device Summary */}
+        <section>
+          <DeviceSummary />
         </section>
 
         {/* Featured Devices */}

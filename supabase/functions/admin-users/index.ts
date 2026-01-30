@@ -57,8 +57,8 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved } = await req.json();
-    console.log('Admin action:', action, 'userId:', userId, 'approved:', approved);
+    const { action, userId, approved, accessExpiresAt } = await req.json();
+    console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
       case 'list_pending': {
@@ -103,15 +103,47 @@ serve(async (req) => {
       case 'approve': {
         if (!userId) throw new Error('userId is required');
         
+        const updateData: { approved: boolean; access_expires_at?: string | null } = { approved: true };
+        
+        // If accessExpiresAt is provided, set it; otherwise clear any existing expiration
+        if (accessExpiresAt) {
+          updateData.access_expires_at = accessExpiresAt;
+        } else {
+          updateData.access_expires_at = null;
+        }
+        
         const { error } = await supabaseAdmin
           .from('profiles')
-          .update({ approved: true })
+          .update(updateData)
           .eq('user_id', userId);
 
         if (error) throw error;
         
-        console.log('User approved:', userId);
-        return new Response(JSON.stringify({ success: true, message: 'User approved' }), {
+        const message = accessExpiresAt 
+          ? `User approved with access until ${new Date(accessExpiresAt).toLocaleDateString()}`
+          : 'User approved with permanent access';
+        
+        console.log('User approved:', userId, 'expires:', accessExpiresAt);
+        return new Response(JSON.stringify({ success: true, message }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'update_expiration': {
+        if (!userId) throw new Error('userId is required');
+        
+        const { error } = await supabaseAdmin
+          .from('profiles')
+          .update({ access_expires_at: accessExpiresAt || null })
+          .eq('user_id', userId);
+
+        if (error) throw error;
+        
+        const message = accessExpiresAt 
+          ? `Access expiration set to ${new Date(accessExpiresAt).toLocaleDateString()}`
+          : 'Access expiration removed';
+        
+        return new Response(JSON.stringify({ success: true, message }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }

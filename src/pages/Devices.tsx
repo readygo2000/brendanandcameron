@@ -2,17 +2,29 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { DeviceCard } from "@/components/dashboard/DeviceCard";
-import { LitterRobotCard } from "@/components/devices/LitterRobotCard";
-import { mockDevices, MockDevice, rooms } from "@/lib/mockData";
+import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
+import { AddDeviceDialog } from "@/components/devices/AddDeviceDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Filter, RefreshCw, Loader2 } from "lucide-react";
-import { DeviceCategory } from "@/lib/types";
+import { useDeviceOptions } from "@/hooks/useDeviceOptions";
+import { Search, Filter, Plus, Loader2 } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DbDevice {
   id: string;
@@ -22,11 +34,11 @@ interface DbDevice {
   category: string;
   platform: string;
   status: string;
+  device_type: string | null;
   state: Record<string, unknown>;
   last_updated: string;
 }
 
-// Type guard to cast Json to Record<string, unknown>
 const parseDeviceState = (state: unknown): Record<string, unknown> => {
   if (typeof state === 'object' && state !== null) {
     return state as Record<string, unknown>;
@@ -34,46 +46,42 @@ const parseDeviceState = (state: unknown): Record<string, unknown> => {
   return {};
 };
 
-const categories: { value: DeviceCategory | "all"; label: string }[] = [
-  { value: "all", label: "All Categories" },
-  { value: "lights", label: "Lights" },
-  { value: "climate", label: "Climate" },
-  { value: "security", label: "Security" },
-  { value: "plugs", label: "Smart Plugs" },
-  { value: "pet", label: "Pet Care" },
-];
-
 export default function Devices() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [devices, setDevices] = useState<MockDevice[]>(mockDevices);
-  const [dbDevices, setDbDevices] = useState<DbDevice[]>([]);
+  const [devices, setDevices] = useState<DbDevice[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedRoom, setSelectedRoom] = useState("All Rooms");
-  const [selectedCategory, setSelectedCategory] = useState<DeviceCategory | "all">("all");
+  const [selectedRoom, setSelectedRoom] = useState<string>("");
+  const [selectedType, setSelectedType] = useState<string>("");
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deviceToDelete, setDeviceToDelete] = useState<DbDevice | null>(null);
+  const [roomFilterOpen, setRoomFilterOpen] = useState(false);
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false);
+  
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { locations, deviceTypes } = useDeviceOptions();
 
   const fetchDevices = useCallback(async () => {
     const { data, error } = await supabase
       .from('devices')
       .select('*')
-      .order('last_updated', { ascending: false });
+      .order('name', { ascending: true });
 
     if (error) {
       console.error('Error fetching devices:', error);
       return;
     }
 
-    // Map data to DbDevice with proper state typing
     const mappedDevices: DbDevice[] = (data || []).map(d => ({
       ...d,
       state: parseDeviceState(d.state),
     }));
 
-    setDbDevices(mappedDevices);
+    setDevices(mappedDevices);
   }, []);
 
   useEffect(() => {
@@ -84,7 +92,7 @@ export default function Devices() {
           navigate("/auth");
         } else {
           setTimeout(() => {
-            checkApprovalStatus(session.user.id);
+            checkUserStatus(session.user.id);
             fetchDevices();
           }, 0);
         }
@@ -96,7 +104,7 @@ export default function Devices() {
       if (!session) {
         navigate("/auth");
       } else {
-        checkApprovalStatus(session.user.id);
+        checkUserStatus(session.user.id);
         fetchDevices();
       }
     });
@@ -104,136 +112,65 @@ export default function Devices() {
     return () => subscription.unsubscribe();
   }, [navigate, fetchDevices]);
 
-  const checkApprovalStatus = async (userId: string) => {
+  const checkUserStatus = async (userId: string) => {
     try {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('approved')
+        .select('approved, access_expires_at')
         .eq('user_id', userId)
         .maybeSingle();
 
-      setIsApproved(profile?.approved ?? false);
+      const { data: roles } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
+      const isExpired = profile?.access_expires_at && new Date(profile.access_expires_at) < new Date();
+      setIsApproved(profile?.approved && !isExpired ? true : false);
+      setIsAdmin(roles?.some(r => r.role === 'admin') ?? false);
       setLoading(false);
     } catch (error) {
-      console.error('Error checking approval status:', error);
+      console.error('Error checking user status:', error);
       setIsApproved(false);
       setLoading(false);
     }
   };
 
-  const handleDeviceToggle = (deviceId: string, newState: boolean) => {
-    setDevices(prev => prev.map(device => {
-      if (device.id === deviceId) {
-        return {
-          ...device,
-          state: { ...device.state, on: newState }
-        };
-      }
-      return device;
-    }));
+  const handleDeleteDevice = async () => {
+    if (!deviceToDelete) return;
 
-    const device = devices.find(d => d.id === deviceId);
-    toast({
-      title: `${device?.name}`,
-      description: `Turned ${newState ? "on" : "off"}`,
-    });
-  };
-
-  const handleSyncAll = async () => {
-    setSyncing(true);
     try {
-      // Sync Whisker devices
-      const { data, error } = await supabase.functions.invoke('whisker-devices', {
-        body: { action: 'list' },
-      });
-
-      if (error) {
-        // Check if it's a "not connected" error
-        if (error.message?.includes('not connected') || error.message?.includes('404')) {
-          toast({
-            title: "No platforms connected",
-            description: "Connect a platform in Settings to see real devices.",
-          });
-        } else {
-          throw error;
-        }
-      } else if (data?.devices) {
-        toast({
-          title: "Sync Complete",
-          description: `Found ${data.devices.length} device(s)`,
-        });
-        await fetchDevices();
-      }
-    } catch (error) {
-      console.error('Sync error:', error);
-      toast({
-        title: "Sync Failed",
-        description: error instanceof Error ? error.message : "Failed to sync devices",
-        variant: "destructive",
-      });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleLitterRobotCommand = async (deviceId: string, command: string, value?: boolean) => {
-    try {
-      const { data, error } = await supabase.functions.invoke('whisker-devices', {
-        body: { 
-          action: 'command',
-          deviceId,
-          command,
-          value,
-        },
-      });
+      const { error } = await supabase
+        .from('devices')
+        .delete()
+        .eq('id', deviceToDelete.id);
 
       if (error) throw error;
 
       toast({
-        title: "Command Sent",
-        description: `${command} command executed successfully`,
+        title: "Device Deleted",
+        description: `${deviceToDelete.name} has been removed`,
       });
-
-      // Refresh devices after command
-      setTimeout(() => fetchDevices(), 2000);
+      await fetchDevices();
     } catch (error) {
       toast({
-        title: "Command Failed",
-        description: error instanceof Error ? error.message : "Failed to execute command",
+        title: "Error",
+        description: "Failed to delete device",
         variant: "destructive",
       });
+    } finally {
+      setDeleteDialogOpen(false);
+      setDeviceToDelete(null);
     }
   };
 
-  // Combine mock devices with real devices from DB
-  const allDevices = [
-    // Real devices from database (LitterRobots, etc.)
-    ...dbDevices.map(d => ({
-      id: d.id,
-      externalId: d.external_id,
-      name: d.name,
-      room: d.room || 'Unknown',
-      category: d.category as DeviceCategory,
-      platform: d.platform as 'smartthings' | 'whisker',
-      status: d.status as 'online' | 'offline',
-      state: d.state,
-      isReal: true,
-    })),
-    // Mock devices for demo (if no real devices)
-    ...(dbDevices.length === 0 ? devices.map(d => ({ ...d, isReal: false })) : []),
-  ];
-
-  const filteredDevices = allDevices.filter(device => {
+  const filteredDevices = devices.filter(device => {
     const matchesSearch = device.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         device.room.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRoom = selectedRoom === "All Rooms" || device.room === selectedRoom;
-    const matchesCategory = selectedCategory === "all" || device.category === selectedCategory;
-    return matchesSearch && matchesRoom && matchesCategory;
+                         (device.room?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+    const matchesRoom = !selectedRoom || device.room === selectedRoom;
+    const matchesType = !selectedType || device.device_type === selectedType;
+    return matchesSearch && matchesRoom && matchesType;
   });
-
-  // Separate LitterRobots from other devices
-  const litterRobots = filteredDevices.filter(d => d.platform === 'whisker' && d.category === 'pet' && 'isReal' in d && d.isReal);
-  const otherDevices = filteredDevices.filter(d => !(d.platform === 'whisker' && d.category === 'pet' && 'isReal' in d && d.isReal));
 
   if (loading) {
     return (
@@ -250,7 +187,6 @@ export default function Devices() {
     return null;
   }
 
-  // Show pending approval page if not approved
   if (isApproved === false) {
     return <PendingApproval email={session.user.email || ""} />;
   }
@@ -262,16 +198,14 @@ export default function Devices() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Devices</h1>
-            <p className="text-muted-foreground">Manage and control all your smart devices</p>
+            <p className="text-muted-foreground">Control your smart home devices</p>
           </div>
-          <Button onClick={handleSyncAll} disabled={syncing} variant="outline">
-            {syncing ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4 mr-2" />
-            )}
-            Sync All
-          </Button>
+          {isAdmin && (
+            <Button onClick={() => setAddDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Device
+            </Button>
+          )}
         </div>
 
         {/* Filters */}
@@ -286,84 +220,157 @@ export default function Devices() {
             />
           </div>
           <div className="flex gap-3">
-            <Select value={selectedRoom} onValueChange={setSelectedRoom}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Room" />
-              </SelectTrigger>
-              <SelectContent>
-                {rooms.map(room => (
-                  <SelectItem key={room} value={room}>{room}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v as DeviceCategory | "all")}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map(cat => (
-                  <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* Room Filter */}
+            <Popover open={roomFilterOpen} onOpenChange={setRoomFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-[160px] justify-between">
+                  {selectedRoom || "All Locations"}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[200px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search locations..." />
+                  <CommandList>
+                    <CommandEmpty>No location found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value=""
+                        onSelect={() => {
+                          setSelectedRoom("");
+                          setRoomFilterOpen(false);
+                        }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4", !selectedRoom ? "opacity-100" : "opacity-0")} />
+                        All Locations
+                      </CommandItem>
+                      {locations.map((loc) => (
+                        <CommandItem
+                          key={loc.id}
+                          value={loc.value}
+                          onSelect={() => {
+                            setSelectedRoom(loc.value);
+                            setRoomFilterOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", selectedRoom === loc.value ? "opacity-100" : "opacity-0")} />
+                          {loc.value}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            {/* Type Filter */}
+            <Popover open={typeFilterOpen} onOpenChange={setTypeFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-[160px] justify-between">
+                  {selectedType || "All Types"}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[200px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search types..." />
+                  <CommandList>
+                    <CommandEmpty>No type found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value=""
+                        onSelect={() => {
+                          setSelectedType("");
+                          setTypeFilterOpen(false);
+                        }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4", !selectedType ? "opacity-100" : "opacity-0")} />
+                        All Types
+                      </CommandItem>
+                      {deviceTypes.map((type) => (
+                        <CommandItem
+                          key={type.id}
+                          value={type.value}
+                          onSelect={() => {
+                            setSelectedType(type.value);
+                            setTypeFilterOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", selectedType === type.value ? "opacity-100" : "opacity-0")} />
+                          {type.value}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 
-        {/* LitterRobot Devices */}
-        {litterRobots.length > 0 && (
-          <section>
-            <h2 className="mb-4 text-lg font-semibold text-foreground flex items-center gap-2">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-device-pet/10 text-device-pet">🐱</span>
-              LitterRobot Devices
-            </h2>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {litterRobots.map((device) => (
-                <LitterRobotCard
-                  key={device.id}
-                  device={device as DbDevice & { isReal: boolean; externalId: string }}
-                  onCommand={handleLitterRobotCommand}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Other Devices */}
+        {/* Device Grid */}
         {filteredDevices.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
             <h3 className="text-lg font-medium text-foreground">No devices found</h3>
             <p className="text-muted-foreground">
-              {dbDevices.length === 0 
-                ? "Connect a platform in Settings to see your real devices"
+              {devices.length === 0 
+                ? isAdmin 
+                  ? "Add a device to get started"
+                  : "No devices have been configured yet"
                 : "Try adjusting your filters"}
             </p>
-            {dbDevices.length === 0 && (
-              <Button 
-                className="mt-4" 
-                onClick={() => navigate('/settings')}
-              >
-                Go to Settings
+            {isAdmin && devices.length === 0 && (
+              <Button className="mt-4" onClick={() => setAddDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Your First Device
               </Button>
             )}
           </div>
-        ) : otherDevices.length > 0 && (
-          <section>
-            {litterRobots.length > 0 && (
-              <h2 className="mb-4 text-lg font-semibold text-foreground">Other Devices</h2>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {otherDevices.map((device) => (
-                <DeviceCard 
-                  key={device.id} 
-                  device={device as MockDevice}
-                  onToggle={handleDeviceToggle}
-                />
-              ))}
-            </div>
-          </section>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredDevices.map((device) => (
+              <WebhookDeviceCard
+                key={device.id}
+                device={device}
+                isAdmin={isAdmin}
+                onDelete={(id) => {
+                  const dev = devices.find(d => d.id === id);
+                  if (dev) {
+                    setDeviceToDelete(dev);
+                    setDeleteDialogOpen(true);
+                  }
+                }}
+              />
+            ))}
+          </div>
         )}
       </div>
+
+      {/* Add Device Dialog */}
+      <AddDeviceDialog
+        open={addDialogOpen}
+        onOpenChange={setAddDialogOpen}
+        onDeviceAdded={fetchDevices}
+      />
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Device</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deviceToDelete?.name}"? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteDevice} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 }

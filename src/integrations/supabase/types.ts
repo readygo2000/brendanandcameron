@@ -14,10 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      device_options: {
+        Row: {
+          created_at: string
+          id: string
+          option_type: string
+          sort_order: number
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          option_type: string
+          sort_order?: number
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          option_type?: string
+          sort_order?: number
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       devices: {
         Row: {
           category: string
           created_at: string
+          device_type: string | null
           external_id: string
           id: string
           last_updated: string
@@ -26,11 +54,12 @@ export type Database = {
           room: string | null
           state: Json
           status: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           category: string
           created_at?: string
+          device_type?: string | null
           external_id: string
           id?: string
           last_updated?: string
@@ -39,11 +68,12 @@ export type Database = {
           room?: string | null
           state?: Json
           status?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           category?: string
           created_at?: string
+          device_type?: string | null
           external_id?: string
           id?: string
           last_updated?: string
@@ -52,7 +82,7 @@ export type Database = {
           room?: string | null
           state?: Json
           status?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: []
       }

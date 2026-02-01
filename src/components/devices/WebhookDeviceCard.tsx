@@ -10,7 +10,8 @@ import {
   Cat, 
   DoorOpen,
   Loader2,
-  Trash2
+  Trash2,
+  Pencil
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -24,13 +25,15 @@ interface WebhookDeviceCardProps {
     device_type: string | null;
     platform: string;
     state: Record<string, unknown>;
+    dashboard_visibility?: string;
   };
   isAdmin?: boolean;
   onDelete?: (deviceId: string) => void;
+  onEdit?: (deviceId: string) => void;
   onAction?: (deviceId: string, actionType: string, webhookUrl: string) => void;
 }
 
-export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onAction }: WebhookDeviceCardProps) {
+export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, onAction }: WebhookDeviceCardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState<string | null>(null);
   const [brightnessValue, setBrightnessValue] = useState(100);
@@ -290,6 +293,16 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onAction 
             <Badge variant="secondary" className="text-[10px]">
               {device.platform}
             </Badge>
+            {isAdmin && onEdit && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                onClick={() => onEdit(device.id)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
             {isAdmin && onDelete && (
               <Button
                 variant="ghost"

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
 import { AddDeviceDialog } from "@/components/devices/AddDeviceDialog";
+import { EditDeviceDialog } from "@/components/devices/EditDeviceDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -37,6 +38,7 @@ interface DbDevice {
   device_type: string | null;
   state: Record<string, unknown>;
   last_updated: string;
+  dashboard_visibility?: string;
 }
 
 const parseDeviceState = (state: unknown): Record<string, unknown> => {
@@ -56,6 +58,8 @@ export default function Devices() {
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deviceToEdit, setDeviceToEdit] = useState<DbDevice | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deviceToDelete, setDeviceToDelete] = useState<DbDevice | null>(null);
   const [roomFilterOpen, setRoomFilterOpen] = useState(false);
@@ -334,6 +338,13 @@ export default function Devices() {
                 key={device.id}
                 device={device}
                 isAdmin={isAdmin}
+                onEdit={(id) => {
+                  const dev = devices.find(d => d.id === id);
+                  if (dev) {
+                    setDeviceToEdit(dev);
+                    setEditDialogOpen(true);
+                  }
+                }}
                 onDelete={(id) => {
                   const dev = devices.find(d => d.id === id);
                   if (dev) {
@@ -352,6 +363,15 @@ export default function Devices() {
         open={addDialogOpen}
         onOpenChange={setAddDialogOpen}
         onDeviceAdded={fetchDevices}
+      />
+
+
+      {/* Edit Device Dialog */}
+      <EditDeviceDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        device={deviceToEdit}
+        onDeviceUpdated={fetchDevices}
       />
 
       {/* Delete Confirmation */}

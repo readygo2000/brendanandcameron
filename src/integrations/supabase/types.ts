@@ -119,6 +119,7 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          dashboard_visibility: string
           device_type: string | null
           external_id: string
           id: string
@@ -133,6 +134,7 @@ export type Database = {
         Insert: {
           category: string
           created_at?: string
+          dashboard_visibility?: string
           device_type?: string | null
           external_id: string
           id?: string
@@ -147,6 +149,7 @@ export type Database = {
         Update: {
           category?: string
           created_at?: string
+          dashboard_visibility?: string
           device_type?: string | null
           external_id?: string
           id?: string

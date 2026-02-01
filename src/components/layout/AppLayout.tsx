@@ -113,7 +113,13 @@ export function AppLayout({ children }: AppLayoutProps) {
         isMobile && "pb-20"
       )}>
         <div className="container mx-auto max-w-6xl px-4 py-6">
-          {children}
+          {/*
+            Content surface: keep the whimsical patterned canvas, but ensure
+            all text sits on a high-contrast, solid layer.
+          */}
+          <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-4 sm:p-6">
+            {children}
+          </div>
         </div>
       </main>
 

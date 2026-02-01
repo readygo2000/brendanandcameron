@@ -68,31 +68,38 @@ export default function Auth() {
 
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+  const claimPendingPin = async (userId: string, userEmail: string) => {
+    const storedPin = sessionStorage.getItem("pendingPin");
+    if (!storedPin) {
+      return { attempted: false, claimed: false };
+    }
+
+    const { data, error } = await supabase.functions.invoke("validate-pin", {
+      body: {
+        action: "claim",
+        pin: storedPin,
+        userId,
+        email: userEmail,
+      },
+    });
+
+    if (error || !data?.success) {
+      console.error("PIN claim error:", error || data?.error || data);
+      // Keep pendingPin so we can retry later (e.g. after a refresh)
+      return { attempted: true, claimed: false };
+    }
+
+    sessionStorage.removeItem("pendingPin");
+    return { attempted: true, claimed: true };
+  };
+
   const handleSessionCreated = async (userId: string, userEmail: string) => {
     // If the user just completed PIN signup (email/password OR Google), we might
     // receive the auth session BEFORE the PIN claim finishes. So we:
     // 1) claim the PIN if it was stored
     // 2) poll briefly for approved=true before showing PendingApproval
-    const storedPin = sessionStorage.getItem("pendingPin");
-    const shouldRetryApprovalCheck = Boolean(storedPin);
-
-    if (storedPin) {
-      sessionStorage.removeItem("pendingPin");
-      try {
-        await supabase.functions.invoke("validate-pin", {
-          body: {
-            action: "claim",
-            pin: storedPin,
-            userId,
-            email: userEmail,
-          },
-        });
-      } catch (error) {
-        console.error("PIN claim error:", error);
-      }
-    }
-
-    checkApprovalStatus(userId, userEmail, { retry: shouldRetryApprovalCheck });
+    const { attempted } = await claimPendingPin(userId, userEmail);
+    checkApprovalStatus(userId, userEmail, { retry: attempted });
   };
 
   const checkApprovalStatus = async (
@@ -101,14 +108,19 @@ export default function Auth() {
     options?: { retry?: boolean }
   ) => {
     try {
-      const maxAttempts = options?.retry ? 6 : 1;
+      const maxAttempts = options?.retry ? 12 : 1;
+      const delayMs = options?.retry ? 500 : 0;
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const { data: profile } = await supabase
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("approved, access_expires_at")
           .eq("user_id", userId)
           .maybeSingle();
+
+        if (profileError) {
+          console.error("Error reading profile:", profileError);
+        }
 
         const isExpired = profile?.access_expires_at
           ? new Date(profile.access_expires_at) < new Date()
@@ -121,7 +133,7 @@ export default function Auth() {
 
         // If we're in a PIN flow, give the backend a moment to finish linking/approving.
         if (attempt < maxAttempts - 1) {
-          await sleep(250);
+          await sleep(delayMs);
         }
       }
 
@@ -299,29 +311,9 @@ export default function Auth() {
         throw new Error("Failed to create user account");
       }
 
-      // If onAuthStateChange already claimed it, this key will be gone.
-      const storedPin = sessionStorage.getItem("pendingPin");
-      if (storedPin) {
-        sessionStorage.removeItem("pendingPin");
-
-        // Now claim the PIN and link it to the new user
-        const { data: claimData, error: claimError } = await supabase.functions.invoke(
-          "validate-pin",
-          {
-            body: {
-              action: "claim",
-              pin: storedPin,
-              userId: authData.user.id,
-              email: email.trim(),
-            },
-          }
-        );
-
-        if (claimError || !claimData?.success) {
-          console.error("PIN claim error:", claimError || claimData?.error);
-          // Keep the existing UX: user account was created; claim may need admin help.
-        }
-      }
+      // Best-effort claim immediately (handles cases where signUp doesn't establish a session yet).
+      // Only clear pendingPin if the claim succeeds.
+      await claimPendingPin(authData.user.id, email.trim());
 
       setSignupStep("success");
     } catch (error) {

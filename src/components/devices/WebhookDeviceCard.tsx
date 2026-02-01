@@ -125,15 +125,19 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, o
   const Icon = getIcon();
 
   const handleBrightnessChange = (value: number[]) => {
+    setBrightnessValue(value[0]);
+  };
+
+  const handleBrightnessCommit = (value: number[]) => {
     const newValue = value[0];
     setBrightnessValue(newValue);
     
     // Trigger appropriate webhook based on slider position
     let webhookKey = "";
     if (newValue === 0) webhookKey = "webhookOff";
-    else if (newValue <= 25) webhookKey = "webhook25";
-    else if (newValue <= 50) webhookKey = "webhook50";
-    else if (newValue <= 75) webhookKey = "webhook75";
+    else if (newValue === 25) webhookKey = "webhook25";
+    else if (newValue === 50) webhookKey = "webhook50";
+    else if (newValue === 75) webhookKey = "webhook75";
     else webhookKey = "webhook100";
 
     const url = webhooks[webhookKey];
@@ -209,7 +213,8 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, o
               </div>
               <Slider
                 value={[brightnessValue]}
-                onValueCommit={handleBrightnessChange}
+                onValueChange={handleBrightnessChange}
+                onValueCommit={handleBrightnessCommit}
                 max={100}
                 step={25}
                 className="cursor-pointer"
@@ -227,26 +232,16 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, o
 
       case "Garage Door":
         return (
-          <div className="flex gap-2 mt-4">
+          <div className="mt-4">
             <Button
               size="sm"
               variant="outline"
-              className="flex-1"
-              onClick={() => triggerWebhook(webhooks.webhookOpen, "Open")}
-              disabled={loading === "Open"}
-            >
-              {loading === "Open" ? <Loader2 className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4 mr-1" />}
-              Open
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="flex-1"
+              className="w-full"
               onClick={() => triggerWebhook(webhooks.webhookClose, "Close")}
               disabled={loading === "Close"}
             >
               {loading === "Close" ? <Loader2 className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4 mr-1" />}
-              Close
+              Close Garage
             </Button>
           </div>
         );

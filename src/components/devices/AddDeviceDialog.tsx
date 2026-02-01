@@ -62,7 +62,6 @@ export function AddDeviceDialog({ open, onOpenChange, onDeviceAdded }: AddDevice
         ];
       case "Garage Door":
         return [
-          { key: "webhookOpen", label: "Webhook-Open" },
           { key: "webhookClose", label: "Webhook-Close" },
         ];
       case "Litter Box":

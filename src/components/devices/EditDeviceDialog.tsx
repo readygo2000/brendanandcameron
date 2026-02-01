@@ -92,7 +92,6 @@ export function EditDeviceDialog({ open, onOpenChange, device, onDeviceUpdated }
         ];
       case "Garage Door":
         return [
-          { key: "webhookOpen", label: "Webhook-Open" },
           { key: "webhookClose", label: "Webhook-Close" },
         ];
       case "Litter Box":

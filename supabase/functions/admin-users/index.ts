@@ -57,7 +57,7 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin } = await req.json();
+    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId } = await req.json();
     console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
@@ -101,6 +101,34 @@ serve(async (req) => {
         return new Response(JSON.stringify({ 
           success: true, 
           message: `User ${firstName} ${lastName} created with PIN ${pin}` 
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'delete_pending_user': {
+        if (!profileId) throw new Error('profileId is required');
+
+        const { data: profile, error: profileError } = await supabaseAdmin
+          .from('profiles')
+          .select('id, user_id, pin, first_name, last_name')
+          .eq('id', profileId)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+        if (!profile) throw new Error('Pending user not found');
+        if (profile.user_id) throw new Error('Cannot delete: user has already claimed this signup');
+
+        const { error: deleteError } = await supabaseAdmin
+          .from('profiles')
+          .delete()
+          .eq('id', profileId);
+
+        if (deleteError) throw deleteError;
+
+        return new Response(JSON.stringify({
+          success: true,
+          message: `Pending signup deleted for ${profile.first_name || ''} ${profile.last_name || ''}`.trim(),
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });

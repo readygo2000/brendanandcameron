@@ -23,21 +23,25 @@ interface Automation {
 interface Device {
   id: string;
   name: string;
-  state: Record<string, string>;
+  state: Record<string, unknown>;
 }
 
 function getWebhookForAction(device: Device, actionType: string): string {
   const state = device.state || {};
+  const root = (state && typeof state === 'object') ? (state as Record<string, unknown>) : {};
+  const nested = (root.webhooks && typeof root.webhooks === 'object') ? (root.webhooks as Record<string, unknown>) : {};
+  const source = Object.keys(nested).length > 0 ? nested : root;
+  const get = (key: string) => typeof source[key] === 'string' ? (source[key] as string) : '';
   switch (actionType) {
-    case 'on': return state.webhookOn || state.webhook100 || '';
-    case 'off': return state.webhookOff || '';
-    case 'open': return state.webhookOpen || '';
-    case 'close': return state.webhookClose || '';
-    case 'run': return state.webhookRun || '';
-    case '25': return state.webhook25 || '';
-    case '50': return state.webhook50 || '';
-    case '75': return state.webhook75 || '';
-    case '100': return state.webhook100 || '';
+    case 'on': return get('webhookOn') || get('webhook100') || '';
+    case 'off': return get('webhookOff') || '';
+    case 'open': return get('webhookOpen') || '';
+    case 'close': return get('webhookClose') || '';
+    case 'run': return get('webhookRun') || '';
+    case '25': return get('webhook25') || '';
+    case '50': return get('webhook50') || '';
+    case '75': return get('webhook75') || '';
+    case '100': return get('webhook100') || '';
     default: return '';
   }
 }

@@ -11,6 +11,7 @@ import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useAutomations } from "@/hooks/useAutomations";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
+import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
 
 interface Device {
   id: string;
@@ -85,8 +86,7 @@ const Index = () => {
     const { data, error } = await supabase
       .from('devices')
       .select('id, name, room, device_type, platform, state')
-      .order('name')
-      .limit(6);
+      .order('name');
 
     if (!error && data) {
       setDevices(data.map(d => ({
@@ -123,39 +123,7 @@ const Index = () => {
     const device = devices.find(d => d.id === deviceId);
     if (!device) return;
 
-    const state = device.state as Record<string, string>;
-    let webhookUrl = '';
-
-    // Determine the webhook URL based on action type
-    switch (actionType) {
-      case 'on':
-        webhookUrl = state.webhookOn || state.webhook100 || '';
-        break;
-      case 'off':
-        webhookUrl = state.webhookOff || '';
-        break;
-      case 'open':
-        webhookUrl = state.webhookOpen || '';
-        break;
-      case 'close':
-        webhookUrl = state.webhookClose || '';
-        break;
-      case 'run':
-        webhookUrl = state.webhookRun || '';
-        break;
-      case '25':
-        webhookUrl = state.webhook25 || '';
-        break;
-      case '50':
-        webhookUrl = state.webhook50 || '';
-        break;
-      case '75':
-        webhookUrl = state.webhook75 || '';
-        break;
-      case '100':
-        webhookUrl = state.webhook100 || '';
-        break;
-    }
+    const webhookUrl = getWebhookUrlForAction(device.state, actionType);
 
     if (webhookUrl) {
       await handleWebhookAction(deviceId, actionType, webhookUrl);

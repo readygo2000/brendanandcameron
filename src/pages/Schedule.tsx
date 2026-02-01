@@ -7,12 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Clock, CalendarDays } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
-
-const scheduledEvents = [
-  { id: 1, name: "Good Morning", time: "07:00", days: [1, 2, 3, 4, 5], color: "bg-device-lights" },
-  { id: 2, name: "Night Routine", time: "22:00", days: [0, 1, 2, 3, 4, 5, 6], color: "bg-primary" },
-  { id: 3, name: "Weekend Mode", time: "09:00", days: [0, 6], color: "bg-device-climate" },
-];
+import { useAutomations } from "@/hooks/useAutomations";
 
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -21,6 +16,10 @@ export default function Schedule() {
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const navigate = useNavigate();
+  const { automations, loading: automationsLoading } = useAutomations();
+
+  // Filter to only scheduled automations
+  const scheduledAutomations = automations.filter(a => a.trigger_type === 'scheduled');
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -60,8 +59,8 @@ export default function Schedule() {
   }
 
   const selectedDay = selectedDate?.getDay();
-  const todaysEvents = scheduledEvents.filter(event => 
-    selectedDay !== undefined && event.days.includes(selectedDay)
+  const todaysEvents = scheduledAutomations.filter(automation => 
+    selectedDay !== undefined && automation.schedule_days.includes(selectedDay) && automation.enabled
   );
 
   return (
@@ -70,7 +69,7 @@ export default function Schedule() {
         {/* Header */}
         <div>
           <h1 className="text-3xl font-bold text-foreground">Schedule</h1>
-          <p className="text-muted-foreground">View and manage your automation schedules</p>
+          <p className="text-muted-foreground">View your scheduled automations (Central Time)</p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
@@ -108,26 +107,34 @@ export default function Schedule() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {todaysEvents.length === 0 ? (
+              {automationsLoading ? (
+                <div className="flex justify-center py-4">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                </div>
+              ) : todaysEvents.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-4 text-center">
                   No automations scheduled for this day
                 </p>
               ) : (
-                todaysEvents.map(event => (
-                  <div 
-                    key={event.id}
-                    className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3"
-                  >
-                    <div className={`h-3 w-3 rounded-full ${event.color}`} />
-                    <div className="flex-1">
-                      <p className="font-medium text-foreground">{event.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {event.days.map(d => dayNames[d]).join(", ")}
-                      </p>
+                todaysEvents
+                  .sort((a, b) => a.schedule_time.localeCompare(b.schedule_time))
+                  .map(automation => (
+                    <div 
+                      key={automation.id}
+                      className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3"
+                    >
+                      <div className="h-3 w-3 rounded-full bg-primary" />
+                      <div className="flex-1">
+                        <p className="font-medium text-foreground">{automation.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {automation.schedule_days.map(d => dayNames[d]).join(", ")}
+                        </p>
+                      </div>
+                      <Badge variant="secondary">
+                        {automation.schedule_time.substring(0, 5)}
+                      </Badge>
                     </div>
-                    <Badge variant="secondary">{event.time}</Badge>
-                  </div>
-                ))
+                  ))
               )}
             </CardContent>
           </Card>
@@ -137,38 +144,58 @@ export default function Schedule() {
         <Card>
           <CardHeader>
             <CardTitle>All Scheduled Automations</CardTitle>
+            <CardDescription>
+              {scheduledAutomations.filter(a => a.enabled).length} enabled, {scheduledAutomations.filter(a => !a.enabled).length} disabled
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {scheduledEvents.map(event => (
-                <div 
-                  key={event.id}
-                  className="flex items-center gap-4 rounded-lg border p-4"
-                >
-                  <div className={`h-4 w-4 rounded-full ${event.color}`} />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">{event.name}</p>
-                    <div className="flex gap-1 mt-1">
-                      {dayNames.map((day, i) => (
-                        <span 
-                          key={day}
-                          className={`text-xs px-1.5 py-0.5 rounded ${
-                            event.days.includes(i) 
-                              ? "bg-primary/10 text-primary font-medium" 
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {day}
-                        </span>
-                      ))}
+            {automationsLoading ? (
+              <div className="flex justify-center py-8">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              </div>
+            ) : scheduledAutomations.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">
+                No scheduled automations yet. Create one in the Automations tab.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {scheduledAutomations
+                  .sort((a, b) => a.schedule_time.localeCompare(b.schedule_time))
+                  .map(automation => (
+                    <div 
+                      key={automation.id}
+                      className={`flex items-center gap-4 rounded-lg border p-4 ${!automation.enabled ? 'opacity-50' : ''}`}
+                    >
+                      <div className={`h-4 w-4 rounded-full ${automation.enabled ? 'bg-primary' : 'bg-muted-foreground'}`} />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium text-foreground">{automation.name}</p>
+                          {!automation.enabled && (
+                            <Badge variant="outline" className="text-xs">Disabled</Badge>
+                          )}
+                        </div>
+                        <div className="flex gap-1 mt-1">
+                          {dayNames.map((day, i) => (
+                            <span 
+                              key={day}
+                              className={`text-xs px-1.5 py-0.5 rounded ${
+                                automation.schedule_days.includes(i) 
+                                  ? "bg-primary/10 text-primary font-medium" 
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {day}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-lg font-mono">
+                        {automation.schedule_time.substring(0, 5)}
+                      </Badge>
                     </div>
-                  </div>
-                  <Badge variant="outline" className="text-lg font-mono">
-                    {event.time}
-                  </Badge>
-                </div>
-              ))}
-            </div>
+                  ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

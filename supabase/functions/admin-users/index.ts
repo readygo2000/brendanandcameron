@@ -57,7 +57,7 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId } = await req.json();
+    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId, newEmail, newPassword } = await req.json();
     console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
@@ -163,9 +163,24 @@ serve(async (req) => {
           .from('user_roles')
           .select('*');
 
+        // Check which users signed up with Google by looking at auth.users identities
+        const googleUserIds = new Set<string>();
+        if (profiles) {
+          for (const profile of profiles) {
+            if (profile.user_id) {
+              const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(profile.user_id);
+              if (authUser?.user?.app_metadata?.provider === 'google' || 
+                  authUser?.user?.identities?.some((i: { provider: string }) => i.provider === 'google')) {
+                googleUserIds.add(profile.user_id);
+              }
+            }
+          }
+        }
+
         const usersWithRoles = profiles?.map(profile => ({
           ...profile,
-          roles: roles?.filter(r => r.user_id === profile.user_id).map(r => r.role) || []
+          roles: roles?.filter(r => r.user_id === profile.user_id).map(r => r.role) || [],
+          is_google_user: profile.user_id ? googleUserIds.has(profile.user_id) : false,
         }));
         
         return new Response(JSON.stringify({ success: true, users: usersWithRoles }), {
@@ -268,6 +283,71 @@ serve(async (req) => {
         if (error) throw error;
         
         return new Response(JSON.stringify({ success: true, message: 'Admin role removed' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      case 'update_user': {
+        // Update user profile and optionally auth credentials
+        if (!profileId) throw new Error('profileId is required');
+        
+        // Update profile first/last name
+        const profileUpdate: { first_name?: string; last_name?: string } = {};
+        if (typeof firstName === 'string') {
+          profileUpdate.first_name = firstName.trim().slice(0, 100);
+        }
+        if (typeof lastName === 'string') {
+          profileUpdate.last_name = lastName.trim().slice(0, 100);
+        }
+        
+        if (Object.keys(profileUpdate).length > 0) {
+          const { error: profileError } = await supabaseAdmin
+            .from('profiles')
+            .update(profileUpdate)
+            .eq('id', profileId);
+          
+          if (profileError) throw profileError;
+        }
+        
+        // If userId provided and email/password changes requested, update auth.users
+        if (userId) {
+          const authUpdate: { email?: string; password?: string } = {};
+          
+          if (newEmail && typeof newEmail === 'string') {
+            // Validate email format
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(newEmail)) {
+              throw new Error('Invalid email format');
+            }
+            authUpdate.email = newEmail.trim().slice(0, 255);
+          }
+          
+          if (newPassword && typeof newPassword === 'string') {
+            if (newPassword.length < 6) {
+              throw new Error('Password must be at least 6 characters');
+            }
+            authUpdate.password = newPassword.slice(0, 128);
+          }
+          
+          if (Object.keys(authUpdate).length > 0) {
+            const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(userId, authUpdate);
+            if (authError) {
+              console.error('Auth update error:', authError);
+              throw new Error(authError.message || 'Failed to update authentication credentials');
+            }
+            
+            // Also update email in profiles table if changed
+            if (authUpdate.email) {
+              await supabaseAdmin
+                .from('profiles')
+                .update({ email: authUpdate.email })
+                .eq('user_id', userId);
+            }
+          }
+        }
+        
+        console.log('User updated:', profileId);
+        return new Response(JSON.stringify({ success: true, message: 'User updated successfully' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }

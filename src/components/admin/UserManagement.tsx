@@ -18,10 +18,12 @@ import {
   CalendarIcon,
   X,
   Key,
-  Trash2
+  Trash2,
+  Pencil
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateUserDialog } from "./CreateUserDialog";
+import { EditUserDialog } from "./EditUserDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,6 +47,7 @@ interface UserProfile {
   created_at: string;
   access_expires_at: string | null;
   roles?: string[];
+  is_google_user?: boolean;
 }
 
 export function UserManagement() {
@@ -52,6 +55,8 @@ export function UserManagement() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<Record<string, Date | undefined>>({});
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const { toast } = useToast();
 
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
@@ -339,6 +344,19 @@ export function UserManagement() {
                   </div>
                   
                   <div className="flex flex-wrap gap-2">
+                    {/* Edit user button */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setUserToEdit(user);
+                        setEditDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                    
                     {/* Expiration date management */}
                     <Popover>
                       <PopoverTrigger asChild>
@@ -425,6 +443,14 @@ export function UserManagement() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Edit User Dialog */}
+      <EditUserDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        user={userToEdit}
+        onUserUpdated={fetchUsers}
+      />
     </div>
   );
 }

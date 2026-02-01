@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RecentActions } from "@/components/dashboard/RecentActions";
-import { DeviceSummary } from "@/components/dashboard/DeviceSummary";
 import { QuickActions } from "@/components/dashboard/QuickActions";
+import { UpcomingAutomations } from "@/components/dashboard/UpcomingAutomations";
 import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
@@ -192,10 +192,8 @@ const Index = () => {
           <RecentActions onRepeatAction={handleRepeatAction} />
         </section>
 
-        {/* Device Summary */}
-        <section>
-          <DeviceSummary />
-        </section>
+        {/* Upcoming Automations */}
+        <UpcomingAutomations automations={automations} />
 
         {/* Featured Devices */}
         <section>

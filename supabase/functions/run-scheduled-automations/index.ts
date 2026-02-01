@@ -58,12 +58,23 @@ Deno.serve(async (req) => {
     
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Get current time and day
-    const now = new Date();
-    const currentDay = now.getDay(); // 0-6 (Sunday-Saturday)
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`;
+    // Use America/Chicago (CT) as the cottage timezone
+    const tz = 'America/Chicago';
+    // deno-lint-ignore no-explicit-any
+    const formatter = new (Intl as any).DateTimeFormat('en-US', {
+      timeZone: tz,
+      hour12: false,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const parts: { type: string; value: string }[] = formatter.formatToParts(new Date());
+    const get = (t: string) => parts.find(p => p.type === t)?.value || '';
+
+    const currentDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+    const currentHour = parseInt(get('hour'), 10);
+    const currentMinute = parseInt(get('minute'), 10);
+    const currentTimeStr = `${String(currentHour).padStart(2, '0')}:${String(currentMinute).padStart(2, '0')}`;
 
     console.log(`Running scheduled automations check at ${currentTimeStr} on day ${currentDay}`);
 

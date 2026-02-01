@@ -2,25 +2,33 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { DeviceCard } from "@/components/dashboard/DeviceCard";
-import { QuickActions } from "@/components/dashboard/QuickActions";
-import { ActiveAutomations } from "@/components/dashboard/ActiveAutomations";
+import { RecentActions } from "@/components/dashboard/RecentActions";
 import { DeviceSummary } from "@/components/dashboard/DeviceSummary";
-import { mockDevices, MockDevice } from "@/lib/mockData";
+import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
 import { useToast } from "@/hooks/use-toast";
+import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
+
+interface Device {
+  id: string;
+  name: string;
+  room: string | null;
+  device_type: string | null;
+  platform: string;
+  state: Record<string, unknown>;
+}
 
 const Index = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [devices, setDevices] = useState<MockDevice[]>(mockDevices);
+  const [devices, setDevices] = useState<Device[]>([]);
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { logAction } = useDeviceActionLogs();
 
   useEffect(() => {
-    // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setSession(session);
@@ -32,7 +40,6 @@ const Index = () => {
       }
     );
 
-    // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (!session) {
@@ -44,6 +51,12 @@ const Index = () => {
 
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  useEffect(() => {
+    if (isApproved) {
+      fetchDevices();
+    }
+  }, [isApproved]);
 
   const checkApprovalStatus = async (userId: string) => {
     try {
@@ -62,40 +75,84 @@ const Index = () => {
     }
   };
 
-  const handleDeviceToggle = (deviceId: string, newState: boolean) => {
-    setDevices(prev => prev.map(device => {
-      if (device.id === deviceId) {
-        return {
-          ...device,
-          state: { ...device.state, on: newState }
-        };
-      }
-      return device;
-    }));
+  const fetchDevices = async () => {
+    const { data, error } = await supabase
+      .from('devices')
+      .select('id, name, room, device_type, platform, state')
+      .order('name')
+      .limit(6);
 
-    const device = devices.find(d => d.id === deviceId);
-    toast({
-      title: `${device?.name}`,
-      description: `Turned ${newState ? "on" : "off"}`,
-    });
+    if (!error && data) {
+      setDevices(data.map(d => ({
+        ...d,
+        state: (d.state as Record<string, unknown>) || {}
+      })));
+    }
   };
 
-  const handleQuickAction = (actionId: string) => {
-    switch (actionId) {
-      case "all-lights-off":
-        setDevices(prev => prev.map(device => {
-          if (device.category === "lights") {
-            return { ...device, state: { ...device.state, on: false, brightness: 0 } };
-          }
-          return device;
-        }));
-        toast({ title: "All Lights Off", description: "All lights have been turned off" });
+  const handleWebhookAction = async (deviceId: string, actionType: string, webhookUrl: string) => {
+    try {
+      // Fire the webhook
+      await fetch(webhookUrl, { method: 'GET', mode: 'no-cors' });
+      
+      // Log the action
+      await logAction(deviceId, actionType);
+
+      const device = devices.find(d => d.id === deviceId);
+      toast({
+        title: device?.name || 'Device',
+        description: `Action triggered: ${actionType}`,
+      });
+    } catch (error) {
+      console.error('Error triggering webhook:', error);
+      toast({
+        title: "Error",
+        description: "Failed to trigger device action",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRepeatAction = async (deviceId: string, actionType: string) => {
+    const device = devices.find(d => d.id === deviceId);
+    if (!device) return;
+
+    const state = device.state as Record<string, string>;
+    let webhookUrl = '';
+
+    // Determine the webhook URL based on action type
+    switch (actionType) {
+      case 'on':
+        webhookUrl = state.webhookOn || state.webhook100 || '';
         break;
-      case "cycle-litter":
-        toast({ title: "LitterRobot", description: "Starting cleaning cycle..." });
+      case 'off':
+        webhookUrl = state.webhookOff || '';
         break;
-      default:
-        toast({ title: "Quick Action", description: `Triggered: ${actionId}` });
+      case 'open':
+        webhookUrl = state.webhookOpen || '';
+        break;
+      case 'close':
+        webhookUrl = state.webhookClose || '';
+        break;
+      case 'run':
+        webhookUrl = state.webhookRun || '';
+        break;
+      case '25':
+        webhookUrl = state.webhook25 || '';
+        break;
+      case '50':
+        webhookUrl = state.webhook50 || '';
+        break;
+      case '75':
+        webhookUrl = state.webhook75 || '';
+        break;
+      case '100':
+        webhookUrl = state.webhook100 || '';
+        break;
+    }
+
+    if (webhookUrl) {
+      await handleWebhookAction(deviceId, actionType, webhookUrl);
     }
   };
 
@@ -114,27 +171,23 @@ const Index = () => {
     return null;
   }
 
-  // Show pending approval page if not approved
   if (isApproved === false) {
     return <PendingApproval email={session.user.email || ""} />;
   }
 
-  // Get featured devices (first 4 for dashboard)
   const featuredDevices = devices.slice(0, 6);
 
   return (
     <AppLayout>
       <div className="space-y-8 animate-slide-up">
-        {/* Header */}
         <div>
           <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
           <p className="text-muted-foreground">Welcome back! Here's your home at a glance.</p>
         </div>
 
-        {/* Quick Actions */}
+        {/* Recent Actions */}
         <section>
-          <h2 className="mb-4 text-lg font-semibold text-foreground">Quick Actions</h2>
-          <QuickActions onAction={handleQuickAction} />
+          <RecentActions onRepeatAction={handleRepeatAction} />
         </section>
 
         {/* Device Summary */}
@@ -153,20 +206,21 @@ const Index = () => {
               View all
             </button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredDevices.map((device) => (
-              <DeviceCard 
-                key={device.id} 
-                device={device}
-                onToggle={handleDeviceToggle}
-              />
-            ))}
-          </div>
-        </section>
-
-        {/* Active Automations */}
-        <section>
-          <ActiveAutomations />
+          {featuredDevices.length === 0 ? (
+            <p className="text-muted-foreground text-center py-8">
+              No devices configured yet. Go to Devices to add your first device.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {featuredDevices.map((device) => (
+                <WebhookDeviceCard 
+                  key={device.id} 
+                  device={device}
+                  onAction={handleWebhookAction}
+                />
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </AppLayout>

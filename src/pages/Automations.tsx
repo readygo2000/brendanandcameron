@@ -2,20 +2,59 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { mockAutomations } from "@/lib/mockData";
-import { Plus, Clock, Zap, Hand, Play, Pause, ChevronRight } from "lucide-react";
+import { Plus, Clock, Zap, Trash2, Edit } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Session } from "@supabase/supabase-js";
+import { useAutomations, Automation } from "@/hooks/useAutomations";
+import { AutomationDialog } from "@/components/automations/AutomationDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const formatScheduleDays = (days: number[]): string => {
+  if (days.length === 7) return 'Every day';
+  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return 'Weekdays';
+  if (days.length === 2 && days.includes(0) && days.includes(6)) return 'Weekends';
+  return days.map(d => DAYS_OF_WEEK[d]).join(', ');
+};
+
+const formatTime = (time: string): string => {
+  const [hours, minutes] = time.split(':');
+  const h = parseInt(hours, 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${minutes} ${ampm}`;
+};
 
 export default function Automations() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [automations, setAutomations] = useState(mockAutomations);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingAutomation, setEditingAutomation] = useState<Automation | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const { 
+    automations, 
+    loading: automationsLoading, 
+    createAutomation, 
+    updateAutomation, 
+    deleteAutomation, 
+    toggleAutomation 
+  } = useAutomations();
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -39,22 +78,32 @@ export default function Automations() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
-  const toggleAutomation = (id: string) => {
-    setAutomations(prev => prev.map(auto => 
-      auto.id === id ? { ...auto, enabled: !auto.enabled } : auto
-    ));
+  const handleNewAutomation = () => {
+    setEditingAutomation(null);
+    setDialogOpen(true);
   };
 
-  const getTriggerIcon = (type: string) => {
-    switch (type) {
-      case "time": return Clock;
-      case "event": return Zap;
-      case "manual": return Hand;
-      default: return Play;
+  const handleEditAutomation = (automation: Automation) => {
+    setEditingAutomation(automation);
+    setDialogOpen(true);
+  };
+
+  const handleSaveAutomation = async (data: Omit<Automation, 'id' | 'created_by' | 'created_at' | 'updated_at'>) => {
+    if (editingAutomation) {
+      await updateAutomation(editingAutomation.id, data);
+    } else {
+      await createAutomation(data);
     }
   };
 
-  if (loading) {
+  const handleConfirmDelete = async () => {
+    if (deleteId) {
+      await deleteAutomation(deleteId);
+      setDeleteId(null);
+    }
+  };
+
+  if (loading || automationsLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="text-center">
@@ -76,20 +125,32 @@ export default function Automations() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Automations</h1>
-            <p className="text-muted-foreground">Create and manage your smart home automations</p>
+            <p className="text-muted-foreground">Create and manage scheduled device automations</p>
           </div>
-          <Button className="gap-2">
+          <Button className="gap-2" onClick={handleNewAutomation}>
             <Plus className="h-4 w-4" />
             New Automation
           </Button>
         </div>
 
         {/* Automation List */}
-        <div className="space-y-4">
-          {automations.map((automation) => {
-            const TriggerIcon = getTriggerIcon(automation.trigger.type);
-            
-            return (
+        {automations.length === 0 ? (
+          <Card className="border-dashed border-2 bg-muted/30">
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <Zap className="h-12 w-12 text-primary/50 mb-4" />
+              <h3 className="text-lg font-medium text-foreground">No Automations Yet</h3>
+              <p className="text-muted-foreground max-w-sm mt-1">
+                Create scheduled automations to control multiple devices at specific times.
+              </p>
+              <Button className="mt-4 gap-2" onClick={handleNewAutomation}>
+                <Plus className="h-4 w-4" />
+                Create Your First Automation
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {automations.map((automation) => (
               <Card key={automation.id} className={cn(
                 "transition-all hover:shadow-md",
                 !automation.enabled && "opacity-60"
@@ -102,7 +163,7 @@ export default function Automations() {
                       ? "bg-primary/10 text-primary" 
                       : "bg-muted text-muted-foreground"
                   )}>
-                    <TriggerIcon className="h-6 w-6" />
+                    <Clock className="h-6 w-6" />
                   </div>
 
                   {/* Info */}
@@ -110,52 +171,67 @@ export default function Automations() {
                     <div className="flex items-center gap-2">
                       <h3 className="font-semibold text-foreground">{automation.name}</h3>
                       <Badge variant="secondary" className="text-xs">
-                        {automation.actions.length} action{automation.actions.length !== 1 ? "s" : ""}
+                        {automation.actions.length} action{automation.actions.length !== 1 ? 's' : ''}
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {automation.trigger.type === "time" && `Every day at ${automation.trigger.value}`}
-                      {automation.trigger.type === "manual" && "Manual trigger"}
-                      {automation.trigger.type === "event" && "Event-based trigger"}
+                      {formatTime(automation.schedule_time)} • {formatScheduleDays(automation.schedule_days)}
                     </p>
-                    {automation.lastRun && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Last run: {new Date(automation.lastRun).toLocaleString()}
-                      </p>
-                    )}
                   </div>
 
                   {/* Controls */}
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
                     <Switch
                       checked={automation.enabled}
-                      onCheckedChange={() => toggleAutomation(automation.id)}
+                      onCheckedChange={(checked) => toggleAutomation(automation.id, checked)}
                     />
-                    <Button variant="ghost" size="icon">
-                      <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => handleEditAutomation(automation)}
+                    >
+                      <Edit className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => setDeleteId(automation.id)}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </CardContent>
               </Card>
-            );
-          })}
-        </div>
-
-        {/* Empty State Hint */}
-        <Card className="border-dashed border-2 bg-muted/30">
-          <CardContent className="flex flex-col items-center justify-center py-8 text-center">
-            <Zap className="h-12 w-12 text-primary/50 mb-4" />
-            <h3 className="text-lg font-medium text-foreground">Create Your First Automation</h3>
-            <p className="text-muted-foreground max-w-sm mt-1">
-              Automate your home by combining triggers, conditions, and actions across all your devices.
-            </p>
-            <Button className="mt-4 gap-2">
-              <Plus className="h-4 w-4" />
-              Get Started
-            </Button>
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Automation Dialog */}
+      <AutomationDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onSave={handleSaveAutomation}
+        automation={editingAutomation}
+      />
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Automation</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this automation? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 }

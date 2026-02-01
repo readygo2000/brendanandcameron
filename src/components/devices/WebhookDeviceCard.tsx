@@ -24,11 +24,12 @@ interface WebhookDeviceCardProps {
     platform: string;
     state: Record<string, unknown>;
   };
-  isAdmin: boolean;
+  isAdmin?: boolean;
   onDelete?: (deviceId: string) => void;
+  onAction?: (deviceId: string, actionType: string, webhookUrl: string) => void;
 }
 
-export function WebhookDeviceCard({ device, isAdmin, onDelete }: WebhookDeviceCardProps) {
+export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onAction }: WebhookDeviceCardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState<string | null>(null);
   const [brightnessValue, setBrightnessValue] = useState(100);
@@ -53,6 +54,12 @@ export function WebhookDeviceCard({ device, isAdmin, onDelete }: WebhookDeviceCa
         method: 'GET',
         mode: 'no-cors',
       });
+      
+      // Call the onAction callback if provided (for logging)
+      if (onAction) {
+        const actionKey = action.toLowerCase().replace(/[^a-z0-9]/g, '');
+        onAction(device.id, actionKey, url);
+      }
       
       toast({
         title: "Command Sent",

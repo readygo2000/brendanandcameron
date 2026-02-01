@@ -14,6 +14,74 @@ export type Database = {
   }
   public: {
     Tables: {
+      automations: {
+        Row: {
+          actions: Json
+          created_at: string
+          created_by: string
+          enabled: boolean
+          id: string
+          name: string
+          schedule_days: number[]
+          schedule_time: string
+          updated_at: string
+        }
+        Insert: {
+          actions?: Json
+          created_at?: string
+          created_by: string
+          enabled?: boolean
+          id?: string
+          name: string
+          schedule_days?: number[]
+          schedule_time: string
+          updated_at?: string
+        }
+        Update: {
+          actions?: Json
+          created_at?: string
+          created_by?: string
+          enabled?: boolean
+          id?: string
+          name?: string
+          schedule_days?: number[]
+          schedule_time?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      device_action_logs: {
+        Row: {
+          action_type: string
+          created_at: string
+          device_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          device_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          device_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_action_logs_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       device_options: {
         Row: {
           created_at: string

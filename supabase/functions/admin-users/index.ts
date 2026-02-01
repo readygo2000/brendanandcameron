@@ -57,10 +57,55 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved, accessExpiresAt } = await req.json();
+    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin } = await req.json();
     console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
+      case 'create_pending_user': {
+        // Create a new pending user with first name, last name, PIN, and optional end date
+        if (!firstName || !lastName || !pin) {
+          throw new Error('firstName, lastName, and pin are required');
+        }
+        
+        // Validate PIN format
+        if (!/^\d{5}$/.test(pin)) {
+          throw new Error('PIN must be exactly 5 digits');
+        }
+        
+        // Check if PIN already exists
+        const { data: existingPin } = await supabaseAdmin
+          .from('profiles')
+          .select('id')
+          .eq('pin', pin)
+          .maybeSingle();
+        
+        if (existingPin) {
+          throw new Error('This PIN is already in use. Please choose a different PIN.');
+        }
+        
+        // Create the pending profile (no user_id or email yet)
+        const { error: insertError } = await supabaseAdmin
+          .from('profiles')
+          .insert({
+            first_name: firstName,
+            last_name: lastName,
+            pin: pin,
+            approved: false,
+            access_expires_at: accessExpiresAt || null,
+            email: `pending-${pin}@placeholder.local`, // Placeholder email, will be replaced on signup
+          });
+        
+        if (insertError) throw insertError;
+        
+        console.log('Pending user created:', firstName, lastName, 'PIN:', pin);
+        return new Response(JSON.stringify({ 
+          success: true, 
+          message: `User ${firstName} ${lastName} created with PIN ${pin}` 
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       case 'list_pending': {
         // Get all pending users
         const { data: profiles, error } = await supabaseAdmin

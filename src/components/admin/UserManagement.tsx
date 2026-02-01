@@ -16,14 +16,19 @@ import {
   Users,
   Clock,
   CalendarIcon,
-  X
+  X,
+  Key
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CreateUserDialog } from "./CreateUserDialog";
 
 interface UserProfile {
   id: string;
-  user_id: string;
+  user_id: string | null;
   email: string;
+  first_name: string | null;
+  last_name: string | null;
+  pin: string | null;
   approved: boolean;
   created_at: string;
   access_expires_at: string | null;
@@ -131,8 +136,9 @@ export function UserManagement() {
     return new Date(expiresAt) < new Date();
   };
 
-  const pendingUsers = users.filter(u => !u.approved);
-  const approvedUsers = users.filter(u => u.approved);
+  // Pending users are those with a PIN (not yet claimed) or unapproved with user_id
+  const pendingUsers = users.filter(u => u.pin && !u.user_id);
+  const approvedUsers = users.filter(u => u.approved && u.user_id);
 
   if (loading) {
     return (
@@ -146,103 +152,53 @@ export function UserManagement() {
 
   return (
     <div className="space-y-6">
-      {/* Pending Approvals */}
+      {/* Add New User Button */}
+      <div className="flex justify-end">
+        <CreateUserDialog onUserCreated={fetchUsers} />
+      </div>
+
+      {/* Pending Users (with PIN, waiting for signup) */}
       <Card className={cn(pendingUsers.length > 0 && "border-device-lights/50")}>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-device-lights" />
-            <CardTitle>Pending Approvals</CardTitle>
+            <Key className="h-5 w-5 text-device-lights" />
+            <CardTitle>Pending Signups</CardTitle>
             {pendingUsers.length > 0 && (
               <Badge variant="secondary" className="bg-device-lights/10 text-device-lights">
                 {pendingUsers.length}
               </Badge>
             )}
           </div>
-          <CardDescription>New users waiting for approval</CardDescription>
+          <CardDescription>Users with PINs waiting to complete signup</CardDescription>
         </CardHeader>
         <CardContent>
           {pendingUsers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No pending approvals</p>
+            <p className="text-sm text-muted-foreground">No pending signups</p>
           ) : (
             <div className="space-y-4">
-              {pendingUsers.map((user) => {
-                const selectedDate = pendingApprovals[user.user_id];
-                return (
-                  <div
-                    key={user.id}
-                    className="flex flex-col gap-3 rounded-lg border p-4 bg-device-lights/5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium text-foreground">{user.email}</p>
-                        <p className="text-xs text-muted-foreground">
-                          Signed up: {new Date(user.created_at).toLocaleDateString()}
-                        </p>
+              {pendingUsers.map((user) => (
+                <div
+                  key={user.id}
+                  className="flex flex-col gap-2 rounded-lg border p-4 bg-device-lights/5"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {user.first_name} {user.last_name}
+                      </p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-mono bg-muted px-2 py-0.5 rounded">
+                          PIN: {user.pin}
+                        </span>
+                        <span>Created: {new Date(user.created_at).toLocaleDateString()}</span>
+                        {user.access_expires_at && (
+                          <span>• Expires: {new Date(user.access_expires_at).toLocaleDateString()}</span>
+                        )}
                       </div>
                     </div>
-                    
-                    <div className="flex flex-wrap items-center gap-2">
-                      {/* Date Picker */}
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className={cn(
-                              "justify-start text-left font-normal",
-                              !selectedDate && "text-muted-foreground"
-                            )}
-                          >
-                            <CalendarIcon className="h-4 w-4 mr-2" />
-                            {selectedDate ? format(selectedDate, "PPP") : "Set end date (optional)"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={selectedDate}
-                            onSelect={(date) => 
-                              setPendingApprovals(prev => ({ ...prev, [user.user_id]: date }))
-                            }
-                            disabled={(date) => date < new Date()}
-                            initialFocus
-                            className="p-3 pointer-events-auto"
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      
-                      {selectedDate && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => 
-                            setPendingApprovals(prev => {
-                              const next = { ...prev };
-                              delete next[user.user_id];
-                              return next;
-                            })
-                          }
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      )}
-
-                      <Button
-                        size="sm"
-                        onClick={() => handleApproveWithExpiration(user.user_id, user.email)}
-                        disabled={actionLoading === `approve-${user.user_id}`}
-                      >
-                        {actionLoading === `approve-${user.user_id}` ? (
-                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                          <UserCheck className="h-4 w-4 mr-1" />
-                        )}
-                        Approve
-                      </Button>
-                    </div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
         </CardContent>
@@ -276,7 +232,11 @@ export function UserManagement() {
                     <div className="flex items-center gap-3">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium text-foreground">{user.email}</p>
+                          <p className="font-medium text-foreground">
+                            {user.first_name && user.last_name 
+                              ? `${user.first_name} ${user.last_name}` 
+                              : user.email}
+                          </p>
                           {isAdmin && (
                             <Badge className="bg-primary/10 text-primary border-primary/20">
                               <Shield className="h-3 w-3 mr-1" />
@@ -291,7 +251,8 @@ export function UserManagement() {
                           )}
                         </div>
                         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                          <span>Member since {new Date(user.created_at).toLocaleDateString()}</span>
+                          <span>{user.email}</span>
+                          <span>• Member since {new Date(user.created_at).toLocaleDateString()}</span>
                           {user.access_expires_at && (
                             <span className={cn(expired && "text-destructive")}>
                               • Access {expired ? "expired" : "expires"}: {new Date(user.access_expires_at).toLocaleDateString()}

@@ -66,47 +66,68 @@ export default function Auth() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
   const handleSessionCreated = async (userId: string, userEmail: string) => {
-    // Check if we have a validated PIN to claim (for OAuth flow)
-    const storedPin = sessionStorage.getItem('pendingPin');
+    // If the user just completed PIN signup (email/password OR Google), we might
+    // receive the auth session BEFORE the PIN claim finishes. So we:
+    // 1) claim the PIN if it was stored
+    // 2) poll briefly for approved=true before showing PendingApproval
+    const storedPin = sessionStorage.getItem("pendingPin");
+    const shouldRetryApprovalCheck = Boolean(storedPin);
+
     if (storedPin) {
-      sessionStorage.removeItem('pendingPin');
+      sessionStorage.removeItem("pendingPin");
       try {
-        await supabase.functions.invoke('validate-pin', {
-          body: { 
-            action: 'claim', 
-            pin: storedPin, 
+        await supabase.functions.invoke("validate-pin", {
+          body: {
+            action: "claim",
+            pin: storedPin,
             userId,
             email: userEmail,
           },
         });
       } catch (error) {
-        console.error('PIN claim after OAuth error:', error);
+        console.error("PIN claim error:", error);
       }
     }
 
-    checkApprovalStatus(userId, userEmail);
+    checkApprovalStatus(userId, userEmail, { retry: shouldRetryApprovalCheck });
   };
 
-  const checkApprovalStatus = async (userId: string, userEmail: string) => {
+  const checkApprovalStatus = async (
+    userId: string,
+    userEmail: string,
+    options?: { retry?: boolean }
+  ) => {
     try {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('approved, access_expires_at')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const maxAttempts = options?.retry ? 6 : 1;
 
-      const isExpired = profile?.access_expires_at 
-        ? new Date(profile.access_expires_at) < new Date()
-        : false;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("approved, access_expires_at")
+          .eq("user_id", userId)
+          .maybeSingle();
 
-      if (profile?.approved && !isExpired) {
-        navigate("/");
-      } else {
-        setCurrentUserEmail(userEmail);
-        setPendingApproval(true);
-        setCheckingSession(false);
+        const isExpired = profile?.access_expires_at
+          ? new Date(profile.access_expires_at) < new Date()
+          : false;
+
+        if (profile?.approved && !isExpired) {
+          navigate("/");
+          return;
+        }
+
+        // If we're in a PIN flow, give the backend a moment to finish linking/approving.
+        if (attempt < maxAttempts - 1) {
+          await sleep(250);
+        }
       }
+
+      setCurrentUserEmail(userEmail);
+      setPendingApproval(true);
+      setCheckingSession(false);
     } catch (error) {
       console.error('Error checking approval status:', error);
       setCurrentUserEmail(userEmail);
@@ -247,6 +268,10 @@ export default function Auth() {
     setLoading(true);
     
     try {
+      // Store the validated PIN so that if the auth session event fires immediately,
+      // the onAuthStateChange handler can claim it before checking approval.
+      sessionStorage.setItem("pendingPin", validatedPin);
+
       // First, create the auth user
       const redirectUrl = `${window.location.origin}/`;
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -274,19 +299,28 @@ export default function Auth() {
         throw new Error("Failed to create user account");
       }
 
-      // Now claim the PIN and link it to the new user
-      const { data: claimData, error: claimError } = await supabase.functions.invoke('validate-pin', {
-        body: { 
-          action: 'claim', 
-          pin: validatedPin, 
-          userId: authData.user.id,
-          email: email.trim(),
-        },
-      });
+      // If onAuthStateChange already claimed it, this key will be gone.
+      const storedPin = sessionStorage.getItem("pendingPin");
+      if (storedPin) {
+        sessionStorage.removeItem("pendingPin");
 
-      if (claimError || !claimData.success) {
-        console.error('PIN claim error:', claimError || claimData.error);
-        // Still show success since user was created, they just need admin help
+        // Now claim the PIN and link it to the new user
+        const { data: claimData, error: claimError } = await supabase.functions.invoke(
+          "validate-pin",
+          {
+            body: {
+              action: "claim",
+              pin: storedPin,
+              userId: authData.user.id,
+              email: email.trim(),
+            },
+          }
+        );
+
+        if (claimError || !claimData?.success) {
+          console.error("PIN claim error:", claimError || claimData?.error);
+          // Keep the existing UX: user account was created; claim may need admin help.
+        }
       }
 
       setSignupStep("success");

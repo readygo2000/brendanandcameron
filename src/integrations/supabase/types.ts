@@ -225,28 +225,37 @@ export type Database = {
           access_expires_at: string | null
           approved: boolean
           created_at: string
-          email: string
+          email: string | null
+          first_name: string | null
           id: string
+          last_name: string | null
+          pin: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           access_expires_at?: string | null
           approved?: boolean
           created_at?: string
-          email: string
+          email?: string | null
+          first_name?: string | null
           id?: string
+          last_name?: string | null
+          pin?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           access_expires_at?: string | null
           approved?: boolean
           created_at?: string
-          email?: string
+          email?: string | null
+          first_name?: string | null
           id?: string
+          last_name?: string | null
+          pin?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -317,6 +326,11 @@ export type Database = {
       }
       is_access_valid: { Args: { _user_id: string }; Returns: boolean }
       is_user_approved: { Args: { _user_id: string }; Returns: boolean }
+      lookup_pin: { Args: { _pin: string }; Returns: Json }
+      validate_pin_and_claim: {
+        Args: { _email: string; _pin: string; _user_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "user"

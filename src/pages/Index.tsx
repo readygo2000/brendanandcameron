@@ -20,6 +20,7 @@ interface Device {
   device_type: string | null;
   platform: string;
   state: Record<string, unknown>;
+  dashboard_visibility?: string;
 }
 
 const Index = () => {
@@ -27,6 +28,7 @@ const Index = () => {
   const [loading, setLoading] = useState(true);
   const [devices, setDevices] = useState<Device[]>([]);
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
@@ -73,7 +75,13 @@ const Index = () => {
         .eq('user_id', userId)
         .maybeSingle();
 
+      const { data: roles } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
       setIsApproved(profile?.approved ?? false);
+      setIsAdmin(roles?.some(r => r.role === 'admin') ?? false);
       setLoading(false);
     } catch (error) {
       console.error('Error checking approval status:', error);
@@ -85,13 +93,14 @@ const Index = () => {
   const fetchDevices = async () => {
     const { data, error } = await supabase
       .from('devices')
-      .select('id, name, room, device_type, platform, state')
+      .select('id, name, room, device_type, platform, state, dashboard_visibility')
       .order('name');
 
     if (!error && data) {
       setDevices(data.map(d => ({
         ...d,
-        state: (d.state as Record<string, unknown>) || {}
+        state: (d.state as Record<string, unknown>) || {},
+        dashboard_visibility: d.dashboard_visibility || 'none'
       })));
     }
   };
@@ -149,7 +158,17 @@ const Index = () => {
     return <PendingApproval email={session.user.email || ""} />;
   }
 
-  const featuredDevices = devices.slice(0, 6);
+  // Filter devices based on dashboard visibility
+  const visibleDevices = devices.filter(device => {
+    const visibility = device.dashboard_visibility || 'none';
+    if (visibility === 'none') return false;
+    if (visibility === 'all') return true;
+    if (visibility === 'owner' && isAdmin) return true;
+    if (visibility === 'guests' && !isAdmin) return true;
+    return false;
+  });
+
+  const featuredDevices = visibleDevices.slice(0, 6);
 
   return (
     <AppLayout>

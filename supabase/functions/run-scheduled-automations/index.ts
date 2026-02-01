@@ -169,6 +169,21 @@ Deno.serve(async (req) => {
           const response = await fetch(webhookUrl, { method: 'GET' });
           console.log(`Webhook response status: ${response.status}`);
           
+          // Log the action to device_action_logs with automation info
+          const { error: logError } = await supabase
+            .from('device_action_logs')
+            .insert({
+              user_id: automation.created_by,
+              device_id: action.deviceId,
+              action_type: action.actionType,
+              automation_id: automation.id,
+              performer_name: `Automation: ${automation.name}`,
+            });
+          
+          if (logError) {
+            console.error('Error logging automation action:', logError);
+          }
+          
           actionResults.push({ 
             deviceId: action.deviceId, 
             deviceName: device.name,

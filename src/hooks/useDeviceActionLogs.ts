@@ -83,12 +83,24 @@ export function useDeviceActionLogs() {
         return false;
       }
 
+      // Get user's name from profile
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('first_name, last_name')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      const performerName = profile 
+        ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'User'
+        : 'User';
+
       const { error } = await supabase
         .from('device_action_logs')
         .insert({
           user_id: user.id,
           device_id: deviceId,
           action_type: actionType,
+          performer_name: performerName,
         });
 
       if (error) throw error;

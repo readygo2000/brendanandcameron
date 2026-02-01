@@ -7,6 +7,7 @@ import { useQuickActions } from "@/hooks/useQuickActions";
 import { Automation, AutomationAction } from "@/hooks/useAutomations";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
 
 interface Device {
   id: string;
@@ -45,19 +46,7 @@ export function QuickActions({ devices, onTriggerAction, manualAutomations }: Qu
     const device = devices.find(d => d.id === deviceId);
     if (!device) return '';
 
-    const state = device.state as Record<string, string>;
-    switch (actionType) {
-      case 'on': return state.webhookOn || state.webhook100 || '';
-      case 'off': return state.webhookOff || '';
-      case 'open': return state.webhookOpen || '';
-      case 'close': return state.webhookClose || '';
-      case 'run': return state.webhookRun || '';
-      case '25': return state.webhook25 || '';
-      case '50': return state.webhook50 || '';
-      case '75': return state.webhook75 || '';
-      case '100': return state.webhook100 || '';
-      default: return '';
-    }
+    return getWebhookUrlForAction(device.state, actionType);
   };
 
   const runAutomation = async (automation: Automation) => {

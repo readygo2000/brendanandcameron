@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { getWebhooksFromState } from "@/lib/deviceWebhooks";
 
 interface WebhookDeviceCardProps {
   device: {
@@ -34,7 +35,7 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onAction 
   const [loading, setLoading] = useState<string | null>(null);
   const [brightnessValue, setBrightnessValue] = useState(100);
 
-  const webhooks = (device.state?.webhooks as Record<string, string>) || {};
+  const webhooks = getWebhooksFromState(device.state);
   const deviceType = device.device_type || "Switch";
 
   const triggerWebhook = async (url: string, action: string) => {

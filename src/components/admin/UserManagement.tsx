@@ -17,10 +17,22 @@ import {
   Clock,
   CalendarIcon,
   X,
-  Key
+  Key,
+  Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateUserDialog } from "./CreateUserDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface UserProfile {
   id: string;
@@ -125,6 +137,36 @@ export function UserManagement() {
     }
   };
 
+  const handleDeletePending = async (profileId: string, displayName: string) => {
+    setActionLoading(`delete_pending-${profileId}`);
+    try {
+      const headers = await getAuthHeaders();
+      const { data, error } = await supabase.functions.invoke('admin-users', {
+        body: { action: 'delete_pending_user', profileId },
+        headers,
+      });
+
+      if (error) throw error;
+      if (!data.success) throw new Error(data.error);
+
+      toast({
+        title: "Deleted",
+        description: `${displayName} removed.`,
+      });
+
+      await fetchUsers();
+    } catch (error) {
+      console.error('Delete pending error:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete pending user",
+        variant: "destructive",
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleApproveWithExpiration = (userId: string, email: string) => {
     const expirationDate = pendingApprovals[userId];
     const accessExpiresAt = expirationDate ? expirationDate.toISOString() : null;
@@ -196,6 +238,39 @@ export function UserManagement() {
                         )}
                       </div>
                     </div>
+
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          disabled={actionLoading === `delete_pending-${user.id}`}
+                        >
+                          {actionLoading === `delete_pending-${user.id}` ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete pending signup?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This removes the unclaimed PIN for {user.first_name} {user.last_name}. They won’t be able to sign up with it.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDeletePending(user.id, `${user.first_name} ${user.last_name}`)}
+                          >
+                            Delete
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
               ))}

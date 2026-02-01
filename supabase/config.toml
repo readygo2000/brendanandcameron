@@ -1,1 +1,4 @@
 project_id = "dewafzsobwsevgxfslhz"
+
+[functions.run-scheduled-automations]
+verify_jwt = false

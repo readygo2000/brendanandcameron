@@ -4,9 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RecentActions } from "@/components/dashboard/RecentActions";
 import { DeviceSummary } from "@/components/dashboard/DeviceSummary";
+import { QuickActions } from "@/components/dashboard/QuickActions";
 import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
+import { useAutomations } from "@/hooks/useAutomations";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 
@@ -27,6 +29,10 @@ const Index = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
+  const { automations } = useAutomations();
+  
+  // Get manual automations for quick actions
+  const manualAutomations = automations.filter(a => a.trigger_type === 'manual');
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -184,6 +190,15 @@ const Index = () => {
           <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
           <p className="text-muted-foreground">Welcome back! Here's your home at a glance.</p>
         </div>
+
+        {/* Quick Actions */}
+        <section>
+          <QuickActions 
+            devices={devices}
+            onTriggerAction={handleWebhookAction}
+            manualAutomations={manualAutomations}
+          />
+        </section>
 
         {/* Recent Actions */}
         <section>

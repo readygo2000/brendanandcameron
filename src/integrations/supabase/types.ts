@@ -59,26 +59,39 @@ export type Database = {
       device_action_logs: {
         Row: {
           action_type: string
+          automation_id: string | null
           created_at: string
           device_id: string
           id: string
+          performer_name: string | null
           user_id: string
         }
         Insert: {
           action_type: string
+          automation_id?: string | null
           created_at?: string
           device_id: string
           id?: string
+          performer_name?: string | null
           user_id: string
         }
         Update: {
           action_type?: string
+          automation_id?: string | null
           created_at?: string
           device_id?: string
           id?: string
+          performer_name?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "device_action_logs_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "device_action_logs_device_id_fkey"
             columns: ["device_id"]

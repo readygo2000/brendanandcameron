@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceOptions } from "@/hooks/useDeviceOptions";
-import { Search, Filter, Plus, Loader2 } from "lucide-react";
+import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
+import { Search, Filter, Plus, Loader2, History } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -64,6 +65,7 @@ export default function Devices() {
   const [deviceToDelete, setDeviceToDelete] = useState<DbDevice | null>(null);
   const [roomFilterOpen, setRoomFilterOpen] = useState(false);
   const [typeFilterOpen, setTypeFilterOpen] = useState(false);
+  const [actionHistoryOpen, setActionHistoryOpen] = useState(false);
   
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -204,12 +206,18 @@ export default function Devices() {
             <h1 className="text-3xl font-bold text-foreground">Devices</h1>
             <p className="text-muted-foreground">Control your smart home devices</p>
           </div>
-          {isAdmin && (
-            <Button onClick={() => setAddDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Device
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setActionHistoryOpen(true)}>
+              <History className="h-4 w-4 mr-2" />
+              Action History
             </Button>
-          )}
+            {isAdmin && (
+              <Button onClick={() => setAddDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Device
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Filters */}
@@ -391,6 +399,13 @@ export default function Devices() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Action History Dialog */}
+      <ActionHistoryDialog
+        open={actionHistoryOpen}
+        onOpenChange={setActionHistoryOpen}
+        filterToCurrentUser={true}
+      />
     </AppLayout>
   );
 }

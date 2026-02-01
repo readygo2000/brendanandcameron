@@ -6,10 +6,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Clock, Zap, Trash2, Edit } from "lucide-react";
+import { Plus, Clock, Zap, Trash2, Edit, Play, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Session } from "@supabase/supabase-js";
 import { useAutomations, Automation } from "@/hooks/useAutomations";
+import { useAuth } from "@/hooks/useAuth";
 import { AutomationDialog } from "@/components/automations/AutomationDialog";
 import {
   AlertDialog,
@@ -46,6 +47,7 @@ export default function Automations() {
   const [editingAutomation, setEditingAutomation] = useState<Automation | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const { 
     automations, 
@@ -125,12 +127,18 @@ export default function Automations() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Automations</h1>
-            <p className="text-muted-foreground">Create and manage scheduled device automations</p>
+            <p className="text-muted-foreground">
+              {isAdmin 
+                ? "Create and manage device automations" 
+                : "View device automations"}
+            </p>
           </div>
-          <Button className="gap-2" onClick={handleNewAutomation}>
-            <Plus className="h-4 w-4" />
-            New Automation
-          </Button>
+          {isAdmin && (
+            <Button className="gap-2" onClick={handleNewAutomation}>
+              <Plus className="h-4 w-4" />
+              New Automation
+            </Button>
+          )}
         </div>
 
         {/* Automation List */}
@@ -140,12 +148,16 @@ export default function Automations() {
               <Zap className="h-12 w-12 text-primary/50 mb-4" />
               <h3 className="text-lg font-medium text-foreground">No Automations Yet</h3>
               <p className="text-muted-foreground max-w-sm mt-1">
-                Create scheduled automations to control multiple devices at specific times.
+                {isAdmin 
+                  ? "Create scheduled or manual automations to control multiple devices."
+                  : "No automations have been created yet. Ask an admin to set some up."}
               </p>
-              <Button className="mt-4 gap-2" onClick={handleNewAutomation}>
-                <Plus className="h-4 w-4" />
-                Create Your First Automation
-              </Button>
+              {isAdmin && (
+                <Button className="mt-4 gap-2" onClick={handleNewAutomation}>
+                  <Plus className="h-4 w-4" />
+                  Create Your First Automation
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -163,42 +175,61 @@ export default function Automations() {
                       ? "bg-primary/10 text-primary" 
                       : "bg-muted text-muted-foreground"
                   )}>
-                    <Clock className="h-6 w-6" />
+                    {automation.trigger_type === 'manual' ? (
+                      <Play className="h-6 w-6" />
+                    ) : (
+                      <Clock className="h-6 w-6" />
+                    )}
                   </div>
 
                   {/* Info */}
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-semibold text-foreground">{automation.name}</h3>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-xs">
+                        {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
                         {automation.actions.length} action{automation.actions.length !== 1 ? 's' : ''}
                       </Badge>
+                      {automation.is_system_quick_action && (
+                        <Badge variant="secondary" className="text-xs gap-1">
+                          <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                          Quick Action
+                        </Badge>
+                      )}
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      {formatTime(automation.schedule_time)} • {formatScheduleDays(automation.schedule_days)}
+                    <p className="text-sm text-muted-foreground truncate">
+                      {automation.trigger_type === 'scheduled' 
+                        ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
+                        : 'Run manually or via quick action'}
                     </p>
                   </div>
 
                   {/* Controls */}
                   <div className="flex items-center gap-2">
-                    <Switch
-                      checked={automation.enabled}
-                      onCheckedChange={(checked) => toggleAutomation(automation.id, checked)}
-                    />
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => handleEditAutomation(automation)}
-                    >
-                      <Edit className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => setDeleteId(automation.id)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {isAdmin && (
+                      <>
+                        <Switch
+                          checked={automation.enabled}
+                          onCheckedChange={(checked) => toggleAutomation(automation.id, checked)}
+                        />
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleEditAutomation(automation)}
+                        >
+                          <Edit className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => setDeleteId(automation.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -207,13 +238,15 @@ export default function Automations() {
         )}
       </div>
 
-      {/* Automation Dialog */}
-      <AutomationDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        onSave={handleSaveAutomation}
-        automation={editingAutomation}
-      />
+      {/* Automation Dialog - Only for admins */}
+      {isAdmin && (
+        <AutomationDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          onSave={handleSaveAutomation}
+          automation={editingAutomation}
+        />
+      )}
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>

@@ -21,9 +21,11 @@ export type Database = {
           created_by: string
           enabled: boolean
           id: string
+          is_system_quick_action: boolean
           name: string
           schedule_days: number[]
           schedule_time: string
+          trigger_type: string
           updated_at: string
         }
         Insert: {
@@ -32,9 +34,11 @@ export type Database = {
           created_by: string
           enabled?: boolean
           id?: string
+          is_system_quick_action?: boolean
           name: string
           schedule_days?: number[]
           schedule_time: string
+          trigger_type?: string
           updated_at?: string
         }
         Update: {
@@ -43,9 +47,11 @@ export type Database = {
           created_by?: string
           enabled?: boolean
           id?: string
+          is_system_quick_action?: boolean
           name?: string
           schedule_days?: number[]
           schedule_time?: string
+          trigger_type?: string
           updated_at?: string
         }
         Relationships: []
@@ -243,6 +249,38 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_quick_actions: {
+        Row: {
+          automation_id: string
+          created_at: string
+          id: string
+          sort_order: number
+          user_id: string
+        }
+        Insert: {
+          automation_id: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          user_id: string
+        }
+        Update: {
+          automation_id?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_quick_actions_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {

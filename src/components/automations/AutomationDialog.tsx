@@ -5,9 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Trash2 } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Plus, Trash2, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Automation, AutomationAction } from "@/hooks/useAutomations";
+import { Automation, AutomationAction, TriggerType } from "@/hooks/useAutomations";
+import { useQuickActions } from "@/hooks/useQuickActions";
 
 interface Device {
   id: string;
@@ -69,20 +71,25 @@ const getActionsForDeviceType = (deviceType: string | null): { value: string; la
 
 export function AutomationDialog({ open, onOpenChange, onSave, automation }: AutomationDialogProps) {
   const [name, setName] = useState("");
+  const [triggerType, setTriggerType] = useState<TriggerType>("scheduled");
   const [scheduleTime, setScheduleTime] = useState("20:00");
   const [scheduleDays, setScheduleDays] = useState<number[]>([]);
   const [actions, setActions] = useState<AutomationAction[]>([]);
+  const [isSystemQuickAction, setIsSystemQuickAction] = useState(false);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [loading, setLoading] = useState(false);
+
+  const { canAddSystemQuickAction, getSystemQuickActionCount, MAX_SYSTEM_QUICK_ACTIONS } = useQuickActions();
 
   useEffect(() => {
     if (open) {
       fetchDevices();
       if (automation) {
         setName(automation.name);
+        setTriggerType(automation.trigger_type);
         setScheduleTime(automation.schedule_time);
         setScheduleDays(automation.schedule_days);
         setActions(automation.actions);
+        setIsSystemQuickAction(automation.is_system_quick_action);
       } else {
         resetForm();
       }
@@ -91,9 +98,11 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
 
   const resetForm = () => {
     setName("");
+    setTriggerType("scheduled");
     setScheduleTime("20:00");
     setScheduleDays([]);
     setActions([]);
+    setIsSystemQuickAction(false);
   };
 
   const fetchDevices = async () => {
@@ -137,8 +146,20 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
 
   const getDeviceById = (deviceId: string) => devices.find(d => d.id === deviceId);
 
+  // Check if system quick action can be enabled
+  const canEnableSystemQuickAction = () => {
+    // If editing and already is system quick action, allow keeping it
+    if (automation?.is_system_quick_action) return true;
+    return canAddSystemQuickAction();
+  };
+
   const handleSave = () => {
-    if (!name.trim() || scheduleDays.length === 0 || actions.length === 0) {
+    if (!name.trim() || actions.length === 0) {
+      return;
+    }
+
+    // For scheduled automations, require days
+    if (triggerType === 'scheduled' && scheduleDays.length === 0) {
       return;
     }
 
@@ -149,12 +170,21 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
     onSave({
       name: name.trim(),
       enabled: automation?.enabled ?? true,
+      trigger_type: triggerType,
       schedule_time: scheduleTime,
-      schedule_days: scheduleDays,
+      schedule_days: triggerType === 'scheduled' ? scheduleDays : [],
       actions: validActions,
+      is_system_quick_action: triggerType === 'manual' ? isSystemQuickAction : false,
     });
 
     onOpenChange(false);
+  };
+
+  const isFormValid = () => {
+    if (!name.trim() || actions.length === 0) return false;
+    if (triggerType === 'scheduled' && scheduleDays.length === 0) return false;
+    const validActions = actions.filter(a => a.deviceId && a.actionType);
+    return validActions.length > 0;
   };
 
   return (
@@ -178,35 +208,93 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
             />
           </div>
 
-          {/* Schedule Time */}
-          <div className="space-y-2">
-            <Label htmlFor="time">Time</Label>
-            <Input
-              id="time"
-              type="time"
-              value={scheduleTime}
-              onChange={(e) => setScheduleTime(e.target.value)}
-            />
+          {/* Trigger Type */}
+          <div className="space-y-3">
+            <Label>Trigger Type</Label>
+            <RadioGroup
+              value={triggerType}
+              onValueChange={(value) => setTriggerType(value as TriggerType)}
+              className="flex gap-4"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="scheduled" id="scheduled" />
+                <Label htmlFor="scheduled" className="font-normal cursor-pointer">Scheduled</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="manual" id="manual" />
+                <Label htmlFor="manual" className="font-normal cursor-pointer">Manual</Label>
+              </div>
+            </RadioGroup>
           </div>
 
-          {/* Days of Week */}
-          <div className="space-y-2">
-            <Label>Days</Label>
-            <div className="flex flex-wrap gap-2">
-              {DAYS_OF_WEEK.map((day) => (
-                <label
-                  key={day.value}
-                  className="flex items-center gap-2 cursor-pointer"
-                >
+          {/* Scheduled Options */}
+          {triggerType === 'scheduled' && (
+            <>
+              {/* Schedule Time */}
+              <div className="space-y-2">
+                <Label htmlFor="time">Time</Label>
+                <Input
+                  id="time"
+                  type="time"
+                  value={scheduleTime}
+                  onChange={(e) => setScheduleTime(e.target.value)}
+                />
+              </div>
+
+              {/* Days of Week */}
+              <div className="space-y-2">
+                <Label>Days</Label>
+                <div className="flex flex-wrap gap-2">
+                  {DAYS_OF_WEEK.map((day) => (
+                    <label
+                      key={day.value}
+                      className="flex items-center gap-2 cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={scheduleDays.includes(day.value)}
+                        onCheckedChange={() => toggleDay(day.value)}
+                      />
+                      <span className="text-sm">{day.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Manual Options - Quick Action Settings */}
+          {triggerType === 'manual' && (
+            <div className="space-y-3 p-4 rounded-lg bg-muted/50 border">
+              <Label>Quick Action Settings</Label>
+              <p className="text-sm text-muted-foreground">
+                Quick actions appear on the dashboard for easy one-tap control.
+              </p>
+              
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox
-                    checked={scheduleDays.includes(day.value)}
-                    onCheckedChange={() => toggleDay(day.value)}
+                    checked={isSystemQuickAction}
+                    onCheckedChange={(checked) => setIsSystemQuickAction(checked === true)}
+                    disabled={!canEnableSystemQuickAction() && !isSystemQuickAction}
                   />
-                  <span className="text-sm">{day.label}</span>
+                  <span className="text-sm">Make this a system-level quick action (visible to all users)</span>
                 </label>
-              ))}
+                
+                {!canEnableSystemQuickAction() && !isSystemQuickAction && (
+                  <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-500">
+                    <AlertCircle className="h-4 w-4" />
+                    <span>Maximum of {MAX_SYSTEM_QUICK_ACTIONS} system quick actions reached</span>
+                  </div>
+                )}
+                
+                <p className="text-xs text-muted-foreground">
+                  {isSystemQuickAction 
+                    ? "This automation will appear as a quick action for all users."
+                    : "Users can individually add this to their personal quick actions (up to 8 each)."}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Actions */}
           <div className="space-y-3">
@@ -294,7 +382,7 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
           </Button>
           <Button 
             onClick={handleSave}
-            disabled={!name.trim() || scheduleDays.length === 0 || actions.length === 0}
+            disabled={!isFormValid()}
           >
             {automation ? 'Save Changes' : 'Create Automation'}
           </Button>

@@ -8,13 +8,17 @@ export interface AutomationAction {
   actionType: string;
 }
 
+export type TriggerType = 'manual' | 'scheduled';
+
 export interface Automation {
   id: string;
   name: string;
   enabled: boolean;
+  trigger_type: TriggerType;
   schedule_time: string;
   schedule_days: number[];
   actions: AutomationAction[];
+  is_system_quick_action: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -36,6 +40,8 @@ export function useAutomations() {
 
       const parsed = (data || []).map((item) => ({
         ...item,
+        trigger_type: (item.trigger_type as TriggerType) || 'scheduled',
+        is_system_quick_action: item.is_system_quick_action ?? false,
         actions: (item.actions as unknown as AutomationAction[]) || [],
       }));
 
@@ -69,9 +75,11 @@ export function useAutomations() {
         .insert({
           name: automation.name,
           enabled: automation.enabled,
+          trigger_type: automation.trigger_type,
           schedule_time: automation.schedule_time,
           schedule_days: automation.schedule_days,
           actions: automation.actions as unknown as Json,
+          is_system_quick_action: automation.is_system_quick_action,
           created_by: user.id,
         })
         .select()

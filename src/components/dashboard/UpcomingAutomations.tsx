@@ -5,9 +5,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Automation } from "@/hooks/useAutomations";
 import { format } from "date-fns";
+import { DashboardSection } from "./DashboardSection";
 
 interface UpcomingAutomationsProps {
   automations: Automation[];
+  showReorderControls?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -51,7 +57,14 @@ function getNextRunTime(automation: Automation): Date | null {
   return null;
 }
 
-export function UpcomingAutomations({ automations }: UpcomingAutomationsProps) {
+export function UpcomingAutomations({ 
+  automations,
+  showReorderControls,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
+}: UpcomingAutomationsProps) {
   const navigate = useNavigate();
 
   const upcomingAutomations = useMemo(() => {
@@ -68,70 +81,56 @@ export function UpcomingAutomations({ automations }: UpcomingAutomationsProps) {
     return scheduled;
   }, [automations]);
 
-  if (upcomingAutomations.length === 0) {
-    return (
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">Upcoming Automations</h2>
-          <button
+  return (
+    <DashboardSection
+      title="Upcoming Automations"
+      icon={Calendar}
+      action={{
+        label: "View all",
+        onClick: () => navigate("/automations"),
+      }}
+      showDragHandle={showReorderControls}
+      onMoveUp={onMoveUp}
+      onMoveDown={onMoveDown}
+      canMoveUp={canMoveUp}
+      canMoveDown={canMoveDown}
+    >
+      {upcomingAutomations.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-4 text-center">
+          <Calendar className="h-10 w-10 text-muted-foreground mb-3" />
+          <p className="text-muted-foreground">No scheduled automations</p>
+          <Button
+            variant="link"
+            className="mt-2"
             onClick={() => navigate("/automations")}
-            className="text-sm font-medium text-primary hover:underline"
           >
-            View all
-          </button>
+            Create one
+          </Button>
         </div>
-        <Card className="border-border">
-          <CardContent className="flex flex-col items-center justify-center py-8 text-center">
-            <Calendar className="h-10 w-10 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground">No scheduled automations</p>
-            <Button
-              variant="link"
-              className="mt-2"
+      ) : (
+        <div className="space-y-3">
+          {upcomingAutomations.map(({ automation, nextRun }) => (
+            <div
+              key={automation.id}
+              className="flex items-center justify-between rounded-lg border bg-muted/30 p-3 hover:bg-accent/50 transition-colors cursor-pointer"
               onClick={() => navigate("/automations")}
             >
-              Create one
-            </Button>
-          </CardContent>
-        </Card>
-      </section>
-    );
-  }
-
-  return (
-    <section>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Upcoming Automations</h2>
-        <button
-          onClick={() => navigate("/automations")}
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          View all
-        </button>
-      </div>
-      <div className="space-y-3">
-        {upcomingAutomations.map(({ automation, nextRun }) => (
-          <Card
-            key={automation.id}
-            className="border-border hover:border-primary/50 transition-colors cursor-pointer"
-            onClick={() => navigate("/automations")}
-          >
-            <CardContent className="flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
                   <Clock className="h-5 w-5 text-primary" />
                 </div>
                 <div>
                   <p className="font-medium text-foreground">{automation.name}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {nextRun && format(nextRun, "EEE, MMM d 'at' h:mm a")}
                   </p>
                 </div>
               </div>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </section>
+            </div>
+          ))}
+        </div>
+      )}
+    </DashboardSection>
   );
 }

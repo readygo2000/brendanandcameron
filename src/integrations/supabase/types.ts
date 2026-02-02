@@ -387,6 +387,7 @@ export type Database = {
       user_settings: {
         Row: {
           created_at: string
+          dashboard_section_order: string[]
           device_view_mode: string
           id: string
           updated_at: string
@@ -394,6 +395,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          dashboard_section_order?: string[]
           device_view_mode?: string
           id?: string
           updated_at?: string
@@ -401,6 +403,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          dashboard_section_order?: string[]
           device_view_mode?: string
           id?: string
           updated_at?: string

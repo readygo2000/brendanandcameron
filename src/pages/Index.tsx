@@ -239,6 +239,8 @@ const Index = () => {
           />
         );
       case 'guide_favorites':
+        // Only render if there are active dashboard favorites
+        if (dashboardFavorites.length === 0) return null;
         return (
           <GuideFavorites
             key={sectionKey}
@@ -295,11 +297,15 @@ const Index = () => {
           </Button>
         </div>
 
-        {settings.dashboard_section_order.map((sectionKey, index) => (
-          <section key={sectionKey}>
-            {renderSection(sectionKey, index)}
-          </section>
-        ))}
+        {settings.dashboard_section_order.map((sectionKey, index) => {
+          const section = renderSection(sectionKey, index);
+          if (!section) return null;
+          return (
+            <section key={sectionKey}>
+              {section}
+            </section>
+          );
+        })}
       </div>
     </AppLayout>
   );

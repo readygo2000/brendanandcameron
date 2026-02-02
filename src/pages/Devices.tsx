@@ -13,6 +13,8 @@ import { useDeviceOptions } from "@/hooks/useDeviceOptions";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
 import { useUserSettings } from "@/hooks/useUserSettings";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
 import { Search, Filter, Plus, History, Star, LayoutGrid, List } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
@@ -199,6 +201,9 @@ export default function Devices() {
     return matchesSearch && matchesRoom && matchesType;
   });
 
+  // Pagination
+  const pagination = usePagination(filteredDevices, { initialPageSize: 12 });
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -383,7 +388,7 @@ export default function Devices() {
           </div>
         ) : userSettings.device_view_mode === "list" ? (
           <div className="space-y-2">
-            {filteredDevices.map((device) => (
+            {pagination.paginatedItems.map((device) => (
               <DeviceListItem
                 key={device.id}
                 device={device}
@@ -413,7 +418,7 @@ export default function Devices() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredDevices.map((device) => (
+            {pagination.paginatedItems.map((device) => (
               <WebhookDeviceCard
                 key={device.id}
                 device={device}
@@ -441,6 +446,27 @@ export default function Devices() {
               />
             ))}
           </div>
+        )}
+
+        {/* Pagination Controls */}
+        {filteredDevices.length > 0 && (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            pageSize={pagination.pageSize}
+            pageSizeOptions={pagination.pageSizeOptions}
+            canGoNext={pagination.canGoNext}
+            canGoPrev={pagination.canGoPrev}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            onNextPage={pagination.nextPage}
+            onPrevPage={pagination.prevPage}
+            onFirstPage={pagination.goToFirstPage}
+            onLastPage={pagination.goToLastPage}
+          />
         )}
       </div>
 

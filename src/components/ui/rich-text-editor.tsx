@@ -1,4 +1,4 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,10 @@ const ToolbarButton = ({
       "h-8 w-8 rounded-md",
       active && "bg-muted text-foreground"
     )}
-    onClick={onClick}
+    onClick={(e) => {
+      e.preventDefault();
+      onClick();
+    }}
     disabled={disabled}
     title={title}
   >
@@ -61,11 +64,27 @@ export function RichTextEditor({
   minHeight = "150px",
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const isInitialized = useRef(false);
 
-  const execCommand = useCallback((command: string, value?: string) => {
-    document.execCommand(command, false, value);
+  // Set initial content only once
+  useEffect(() => {
+    if (editorRef.current && !isInitialized.current) {
+      editorRef.current.innerHTML = value || "";
+      isInitialized.current = true;
+    }
+  }, [value]);
+
+  // Reset when value becomes empty (e.g., form reset)
+  useEffect(() => {
+    if (value === "" && editorRef.current && isInitialized.current) {
+      editorRef.current.innerHTML = "";
+    }
+  }, [value]);
+
+  const execCommand = useCallback((command: string, commandValue?: string) => {
+    document.execCommand(command, false, commandValue);
     editorRef.current?.focus();
-    // Trigger change
+    // Trigger change after command
     if (editorRef.current) {
       onChange(editorRef.current.innerHTML);
     }
@@ -81,8 +100,7 @@ export function RichTextEditor({
     e.preventDefault();
     const text = e.clipboardData.getData("text/plain");
     document.execCommand("insertText", false, text);
-    handleInput();
-  }, [handleInput]);
+  }, []);
 
   const insertLink = useCallback(() => {
     const url = prompt("Enter URL:");
@@ -194,7 +212,6 @@ export function RichTextEditor({
         style={{ minHeight }}
         onInput={handleInput}
         onPaste={handlePaste}
-        dangerouslySetInnerHTML={{ __html: value }}
         data-placeholder={placeholder}
         suppressContentEditableWarning
       />

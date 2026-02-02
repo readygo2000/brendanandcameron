@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceOptions } from "@/hooks/useDeviceOptions";
+import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
 import { Search, Filter, Plus, Loader2, History } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
@@ -70,6 +71,7 @@ export default function Devices() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { locations, deviceTypes } = useDeviceOptions();
+  const { logAction } = useDeviceActionLogs();
 
   const fetchDevices = useCallback(async () => {
     const { data, error } = await supabase
@@ -359,6 +361,9 @@ export default function Devices() {
                     setDeviceToDelete(dev);
                     setDeleteDialogOpen(true);
                   }
+                }}
+                onAction={async (deviceId, actionType, _webhookUrl) => {
+                  await logAction(deviceId, actionType);
                 }}
               />
             ))}

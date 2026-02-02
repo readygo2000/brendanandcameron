@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { Clock, Zap, ChevronDown, Star, Edit, Trash2, Play } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { Automation } from "@/hooks/useAutomations";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { supabase } from "@/integrations/supabase/client";
+import { ActionsTooltip } from "./ActionsTooltip";
 
 interface Device {
   id: string;
@@ -140,9 +140,6 @@ export function AutomationCard({
                 <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-xs">
                   {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
                 </Badge>
-                <Badge variant="outline" className="text-xs">
-                  {automation.actions.length} action{automation.actions.length !== 1 ? 's' : ''}
-                </Badge>
                 {automation.default_for_new_users && (
                   <Badge variant="secondary" className="text-xs gap-1">
                     <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
@@ -150,11 +147,15 @@ export function AutomationCard({
                   </Badge>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground truncate">
-                {automation.trigger_type === 'scheduled' 
-                  ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
-                  : 'Run manually or via quick action'}
-              </p>
+              <div className="text-sm text-muted-foreground flex items-center gap-2">
+                {automation.trigger_type === 'scheduled' ? (
+                  <span>{formatTime(automation.schedule_time)} • {formatScheduleDays(automation.schedule_days)}</span>
+                ) : (
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <ActionsTooltip actions={automation.actions} devices={devices} />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Expand Icon */}
@@ -183,10 +184,6 @@ export function AutomationCard({
               )}
               {isAdmin && (
                 <>
-                  <Switch
-                    checked={automation.enabled}
-                    onCheckedChange={(checked) => onToggle(automation.id, checked)}
-                  />
                   <Button 
                     variant="ghost" 
                     size="icon"

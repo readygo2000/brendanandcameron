@@ -207,6 +207,53 @@ serve(async (req) => {
 
         if (error) throw error;
         
+        // Check if user is admin to determine which devices to push
+        const { data: isUserAdmin } = await supabaseAdmin.rpc('has_role', {
+          _user_id: userId,
+          _role: 'admin'
+        });
+        
+        // Push devices based on visibility settings
+        const visibilityType = isUserAdmin ? 'push_admins' : 'push_guests';
+        const { data: devicesToPush } = await supabaseAdmin
+          .from('devices')
+          .select('id')
+          .eq('dashboard_visibility', visibilityType);
+        
+        if (devicesToPush && devicesToPush.length > 0) {
+          // Get max favorites limit
+          const { data: settingData } = await supabaseAdmin
+            .from('app_settings')
+            .select('value')
+            .eq('key', 'max_device_favorites')
+            .maybeSingle();
+          
+          const maxFavorites = settingData ? parseInt(settingData.value, 10) : 6;
+          
+          // Get current favorite count
+          const { count: currentCount } = await supabaseAdmin
+            .from('user_device_favorites')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', userId);
+          
+          // Only add favorites up to the limit
+          const availableSlots = maxFavorites - (currentCount || 0);
+          const devicesToAdd = devicesToPush.slice(0, availableSlots);
+          
+          if (devicesToAdd.length > 0) {
+            const favoritesToInsert = devicesToAdd.map(device => ({
+              user_id: userId,
+              device_id: device.id,
+            }));
+            
+            await supabaseAdmin
+              .from('user_device_favorites')
+              .insert(favoritesToInsert);
+              
+            console.log(`Pushed ${devicesToAdd.length} device favorites to user ${userId}`);
+          }
+        }
+        
         const message = accessExpiresAt 
           ? `User approved with access until ${new Date(accessExpiresAt).toLocaleDateString()}`
           : 'User approved with permanent access';

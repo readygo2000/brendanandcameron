@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";
 import { DeviceOptionsManager } from "@/components/admin/DeviceOptionsManager";
+import { MaxFavoritesSettings } from "@/components/settings/MaxFavoritesSettings";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { useProfile } from "@/hooks/useProfile";
@@ -133,6 +134,11 @@ export default function Settings() {
         {/* Admin Device Options Management */}
         {isAdmin && (
           <DeviceOptionsManager />
+        )}
+
+        {/* Admin Max Favorites Setting */}
+        {isAdmin && (
+          <MaxFavoritesSettings />
         )}
 
         {/* Appearance */}

@@ -10,14 +10,16 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceOptions } from "@/hooks/useDeviceOptions";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
+import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
-import { Search, Filter, Plus, Loader2, History } from "lucide-react";
+import { Search, Filter, Plus, Loader2, History, Star } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,6 +74,13 @@ export default function Devices() {
   const { toast } = useToast();
   const { locations, deviceTypes } = useDeviceOptions();
   const { logAction } = useDeviceActionLogs();
+  const { 
+    isFavorite, 
+    toggleFavorite, 
+    canAddMore, 
+    maxFavorites, 
+    currentCount 
+  } = useDeviceFavorites(session?.user?.id);
 
   const fetchDevices = useCallback(async () => {
     const { data, error } = await supabase
@@ -206,7 +215,13 @@ export default function Devices() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Devices</h1>
-            <p className="text-muted-foreground">Control your smart home devices</p>
+            <div className="flex items-center gap-2">
+              <p className="text-muted-foreground">Control your smart home devices</p>
+              <Badge variant="outline" className="flex items-center gap-1">
+                <Star className="h-3 w-3 fill-device-lights text-device-lights" />
+                {currentCount}/{maxFavorites}
+              </Badge>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setActionHistoryOpen(true)}>
@@ -348,6 +363,9 @@ export default function Devices() {
                 key={device.id}
                 device={device}
                 isAdmin={isAdmin}
+                isFavorite={isFavorite(device.id)}
+                canFavorite={canAddMore()}
+                onToggleFavorite={toggleFavorite}
                 onEdit={(id) => {
                   const dev = devices.find(d => d.id === id);
                   if (dev) {

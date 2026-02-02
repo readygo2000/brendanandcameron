@@ -11,7 +11,8 @@ import {
   DoorOpen,
   Loader2,
   Trash2,
-  Pencil
+  Pencil,
+  Star
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -28,15 +29,28 @@ interface WebhookDeviceCardProps {
     dashboard_visibility?: string;
   };
   isAdmin?: boolean;
+  isFavorite?: boolean;
+  canFavorite?: boolean;
+  onToggleFavorite?: (deviceId: string) => Promise<{ success: boolean; error?: string }>;
   onDelete?: (deviceId: string) => void;
   onEdit?: (deviceId: string) => void;
   onAction?: (deviceId: string, actionType: string, webhookUrl: string) => void;
 }
 
-export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, onAction }: WebhookDeviceCardProps) {
+export function WebhookDeviceCard({ 
+  device, 
+  isAdmin = false, 
+  isFavorite = false,
+  canFavorite = true,
+  onToggleFavorite,
+  onDelete, 
+  onEdit, 
+  onAction 
+}: WebhookDeviceCardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState<string | null>(null);
   const [brightnessValue, setBrightnessValue] = useState(100);
+  const [favoriteLoading, setFavoriteLoading] = useState(false);
 
   const webhooks = getWebhooksFromState(device.state);
   const deviceType = device.device_type || "Switch";
@@ -123,6 +137,21 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, o
   };
 
   const Icon = getIcon();
+
+  const handleFavoriteToggle = async () => {
+    if (!onToggleFavorite) return;
+    setFavoriteLoading(true);
+    const result = await onToggleFavorite(device.id);
+    setFavoriteLoading(false);
+    
+    if (!result.success && result.error) {
+      toast({
+        title: "Cannot Favorite",
+        description: result.error,
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleBrightnessChange = (value: number[]) => {
     setBrightnessValue(value[0]);
@@ -288,6 +317,27 @@ export function WebhookDeviceCard({ device, isAdmin = false, onDelete, onEdit, o
             <Badge variant="secondary" className="text-[10px]">
               {device.platform}
             </Badge>
+            {onToggleFavorite && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "h-7 w-7",
+                  isFavorite 
+                    ? "text-device-lights hover:text-device-lights" 
+                    : "text-muted-foreground hover:text-device-lights"
+                )}
+                onClick={handleFavoriteToggle}
+                disabled={favoriteLoading || (!isFavorite && !canFavorite)}
+                title={isFavorite ? "Remove from favorites" : canFavorite ? "Add to favorites" : "Maximum favorites reached"}
+              >
+                {favoriteLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Star className={cn("h-4 w-4", isFavorite && "fill-current")} />
+                )}
+              </Button>
+            )}
             {isAdmin && onEdit && (
               <Button
                 variant="ghost"

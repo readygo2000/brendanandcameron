@@ -9,6 +9,7 @@ import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useAutomations } from "@/hooks/useAutomations";
+import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
@@ -34,6 +35,13 @@ const Index = () => {
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
   const { automations } = useAutomations();
+  const { 
+    isFavorite, 
+    toggleFavorite, 
+    canAddMore, 
+    favoriteDeviceIds,
+    loading: favoritesLoading 
+  } = useDeviceFavorites(session?.user?.id);
   
   // Get manual automations for quick actions
   const manualAutomations = automations.filter(a => a.trigger_type === 'manual');
@@ -160,17 +168,8 @@ const Index = () => {
     return <PendingApproval email={session.user.email || ""} />;
   }
 
-  // Filter devices based on dashboard visibility
-  const visibleDevices = devices.filter(device => {
-    const visibility = device.dashboard_visibility || 'none';
-    if (visibility === 'none') return false;
-    if (visibility === 'all') return true;
-    if (visibility === 'owner' && isAdmin) return true;
-    if (visibility === 'guests' && !isAdmin) return true;
-    return false;
-  });
-
-  const featuredDevices = visibleDevices.slice(0, 6);
+  // Filter devices to show only favorited ones
+  const favoriteDevices = devices.filter(device => favoriteDeviceIds.has(device.id));
 
   return (
     <AppLayout>
@@ -199,27 +198,34 @@ const Index = () => {
         {/* Upcoming Automations */}
         <UpcomingAutomations automations={automations} />
 
-        {/* Featured Devices */}
+        {/* Favorite Devices */}
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">Devices</h2>
+            <h2 className="text-lg font-semibold text-foreground">My Devices</h2>
             <button 
               onClick={() => navigate("/devices")}
               className="text-sm font-medium text-primary hover:underline"
             >
-              View all
+              Manage favorites
             </button>
           </div>
-          {featuredDevices.length === 0 ? (
+          {favoritesLoading ? (
+            <div className="flex justify-center py-8">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            </div>
+          ) : favoriteDevices.length === 0 ? (
             <p className="text-muted-foreground text-center py-8">
-              No devices configured yet. Go to Devices to add your first device.
+              No favorite devices yet. Go to Devices to add favorites.
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {featuredDevices.map((device) => (
+              {favoriteDevices.map((device) => (
                 <WebhookDeviceCard 
                   key={device.id} 
                   device={device}
+                  isFavorite={isFavorite(device.id)}
+                  canFavorite={canAddMore()}
+                  onToggleFavorite={toggleFavorite}
                   onAction={handleWebhookAction}
                 />
               ))}

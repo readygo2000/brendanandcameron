@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { History, User, Bot, Search, Filter, Star } from "lucide-react";
+import { History, Bot, Search, Filter, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -20,6 +20,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useShortcuts } from "@/hooks/useShortcuts";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 interface ActionLog {
   id: string;
@@ -245,6 +247,14 @@ export function ActionHistoryDialog({
     return matchesSearch && matchesDevice && matchesAction;
   });
 
+  // Pagination
+  const pagination = usePagination<ActionLog>(filteredActions, { initialPageSize: 10 });
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    pagination.setPage(1);
+  }, [searchQuery, selectedDevice, selectedAction, showOnlyMyActions]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh]">
@@ -373,9 +383,9 @@ export function ActionHistoryDialog({
           </div>
         </div>
 
-        <ScrollArea className="h-[400px] pr-4">
+        <ScrollArea className="h-[350px] pr-4">
           {loading ? (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {[...Array(5)].map((_, i) => (
                 <div key={i} className="flex items-center gap-3 p-3 border rounded-lg">
                   <Skeleton className="h-10 w-10 rounded-full" />
@@ -402,7 +412,7 @@ export function ActionHistoryDialog({
             </div>
           ) : (
             <div className="space-y-2">
-              {filteredActions.map((action) => (
+              {pagination.paginatedItems.map((action) => (
                 <div 
                   key={action.id}
                   className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
@@ -432,7 +442,6 @@ export function ActionHistoryDialog({
                       {getPerformerDisplay(action)} • {format(new Date(action.created_at), 'MMM d, yyyy h:mm a')}
                     </p>
                   </div>
-                  {/* Favorite button for device actions (not automation-triggered) */}
                   {action.device && !action.automation_id && (
                     <Button
                       variant="ghost"
@@ -454,6 +463,30 @@ export function ActionHistoryDialog({
             </div>
           )}
         </ScrollArea>
+
+        {/* Pagination Controls */}
+        {filteredActions.length > 0 && (
+          <div className="border-t pt-3 mt-3">
+            <PaginationControls
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              pageSize={pagination.pageSize}
+              totalItems={filteredActions.length}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              pageSizeOptions={pagination.pageSizeOptions}
+              canGoNext={pagination.canGoNext}
+              canGoPrev={pagination.canGoPrev}
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+              onNextPage={pagination.nextPage}
+              onPrevPage={pagination.prevPage}
+              onFirstPage={pagination.goToFirstPage}
+              onLastPage={pagination.goToLastPage}
+              compact
+            />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

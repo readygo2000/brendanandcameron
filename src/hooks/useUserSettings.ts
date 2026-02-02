@@ -44,9 +44,19 @@ export function useUserSettings(userId: string | undefined) {
       if (error) throw error;
 
       if (data) {
+        // Ensure new sections are included for existing users
+        let sectionOrder = (data.dashboard_section_order as DashboardSection[]) || DEFAULT_SECTION_ORDER;
+        
+        // Add any missing sections from defaults (for backwards compatibility)
+        DEFAULT_SECTION_ORDER.forEach(section => {
+          if (!sectionOrder.includes(section)) {
+            sectionOrder = [...sectionOrder, section];
+          }
+        });
+        
         setSettings({
           device_view_mode: (data.device_view_mode as DeviceViewMode) || "tile",
-          dashboard_section_order: (data.dashboard_section_order as DashboardSection[]) || DEFAULT_SECTION_ORDER,
+          dashboard_section_order: sectionOrder,
         });
       } else {
         setSettings(DEFAULT_SETTINGS);

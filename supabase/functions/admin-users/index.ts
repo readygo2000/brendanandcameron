@@ -308,6 +308,12 @@ serve(async (req) => {
 
         if (error && error.code !== '23505') throw error; // Ignore duplicate key error
         
+        // Push admin devices to the user
+        await supabaseAdmin.rpc('push_device_favorites_to_user', {
+          _user_id: userId,
+          _is_admin: true
+        });
+        
         return new Response(JSON.stringify({ success: true, message: 'User is now admin' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });

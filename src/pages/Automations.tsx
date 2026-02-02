@@ -1,11 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Zap, Search, LayoutGrid, List, Filter } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Plus, Zap, Search, LayoutGrid, List, Filter, CalendarDays, Clock } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { useAutomations, Automation } from "@/hooks/useAutomations";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,7 +19,6 @@ import { AutomationCard } from "@/components/automations/AutomationCard";
 import { AutomationListItem } from "@/components/automations/AutomationListItem";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +32,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const formatTime = (time: string): string => {
+  const [hours, minutes] = time.split(':');
+  const h = parseInt(hours, 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${minutes} ${ampm}`;
+};
+
 export default function Automations() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +52,8 @@ export default function Automations() {
   const [selectedType, setSelectedType] = useState<string>("");
   const [typeFilterOpen, setTypeFilterOpen] = useState(false);
   const [expandedAutomationId, setExpandedAutomationId] = useState<string | null>(null);
+  const [calendarDate, setCalendarDate] = useState<Date | undefined>(new Date());
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
 
@@ -116,6 +131,13 @@ export default function Automations() {
     return matchesSearch && matchesType;
   });
 
+  // Get scheduled automations for selected calendar date
+  const scheduledAutomations = automations.filter(a => a.trigger_type === 'scheduled');
+  const selectedDay = calendarDate?.getDay();
+  const daySchedule = scheduledAutomations.filter(automation => 
+    selectedDay !== undefined && automation.schedule_days.includes(selectedDay) && automation.enabled
+  ).sort((a, b) => a.schedule_time.localeCompare(b.schedule_time));
+
   const automationTypes = [
     { value: "scheduled", label: "Scheduled" },
     { value: "manual", label: "Manual" },
@@ -150,12 +172,64 @@ export default function Automations() {
                 : "View device automations"}
             </p>
           </div>
-          {isAdmin && (
-            <Button className="gap-2" onClick={handleNewAutomation}>
-              <Plus className="h-4 w-4" />
-              New Automation
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {/* Schedule Calendar Popover */}
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="gap-2">
+                  <CalendarDays className="h-4 w-4" />
+                  <span className="hidden sm:inline">Schedule</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="end">
+                <div className="flex flex-col sm:flex-row">
+                  <Calendar
+                    mode="single"
+                    selected={calendarDate}
+                    onSelect={setCalendarDate}
+                    className="pointer-events-auto border-b sm:border-b-0 sm:border-r"
+                  />
+                  <div className="p-4 w-full sm:w-64">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Clock className="h-4 w-4 text-primary" />
+                      <span className="font-medium text-sm">
+                        {calendarDate ? format(calendarDate, "EEEE, MMM d") : "Select a day"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      {daySchedule.length} scheduled automation{daySchedule.length !== 1 ? "s" : ""} (Central Time)
+                    </p>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {daySchedule.length === 0 ? (
+                        <p className="text-sm text-muted-foreground text-center py-4">
+                          No automations scheduled
+                        </p>
+                      ) : (
+                        daySchedule.map(automation => (
+                          <div 
+                            key={automation.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/50 text-sm"
+                          >
+                            <span className="truncate font-medium">{automation.name}</span>
+                            <Badge variant="secondary" className="shrink-0 font-mono text-xs">
+                              {formatTime(automation.schedule_time)}
+                            </Badge>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {isAdmin && (
+              <Button className="gap-2" onClick={handleNewAutomation}>
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">New Automation</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Filters */}

@@ -1,8 +1,9 @@
 import { ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { GripVertical } from "lucide-react";
+import { ChevronUp, ChevronDown } from "lucide-react";
 import { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface DashboardSectionProps {
   title: string;
@@ -18,6 +19,7 @@ interface DashboardSectionProps {
   onMoveDown?: () => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  className?: string;
 }
 
 export function DashboardSection({
@@ -31,50 +33,49 @@ export function DashboardSection({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  className,
 }: DashboardSectionProps) {
   return (
-    <Card>
+    <Card className={cn("card-interactive", className)}>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             {showDragHandle && (
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 shrink-0">
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-5 w-5"
+                  className="h-5 w-5 touch-target"
                   onClick={onMoveUp}
                   disabled={!canMoveUp}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3">
-                    <path d="m18 15-6-6-6 6"/>
-                  </svg>
+                  <ChevronUp className="h-3 w-3" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-5 w-5"
+                  className="h-5 w-5 touch-target"
                   onClick={onMoveDown}
                   disabled={!canMoveDown}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3">
-                    <path d="m6 9 6 6 6-6"/>
-                  </svg>
+                  <ChevronDown className="h-3 w-3" />
                 </Button>
               </div>
             )}
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Icon className="h-5 w-5 text-primary" />
-              {title}
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg truncate">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary/10 border border-primary/20">
+                <Icon className="h-4 w-4 text-primary" />
+              </div>
+              <span className="truncate">{title}</span>
             </CardTitle>
-            {badge}
+            {badge && <div className="shrink-0">{badge}</div>}
           </div>
           {action && (
             <Button
               variant="ghost"
               size="sm"
               onClick={action.onClick}
-              className="text-primary hover:text-primary/80"
+              className="text-primary hover:text-primary/80 shrink-0 text-xs"
             >
               {action.label}
             </Button>

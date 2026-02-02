@@ -101,23 +101,23 @@ export function ActionHistoryDialog({
 
       if (error) throw error;
 
-      // Fetch profile info for user actions
+      // Fetch profile info for user actions using secure RPC function
       const userIds = [...new Set((data || []).filter(a => !a.automation_id).map(a => a.user_id))];
       
       let profilesMap: Record<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }> = {};
       
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('user_id, first_name, last_name, avatar_url')
-          .in('user_id', userIds);
+        const { data: profiles, error: profilesError } = await supabase
+          .rpc('get_public_profiles', { user_ids: userIds });
         
-        profilesMap = (profiles || []).reduce((acc, p) => {
-          if (p.user_id) {
-            acc[p.user_id] = { first_name: p.first_name, last_name: p.last_name, avatar_url: p.avatar_url };
-          }
-          return acc;
-        }, {} as Record<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }>);
+        if (!profilesError && profiles) {
+          profilesMap = (profiles as { user_id: string; first_name: string | null; last_name: string | null; avatar_url: string | null }[]).reduce((acc, p) => {
+            if (p.user_id) {
+              acc[p.user_id] = { first_name: p.first_name, last_name: p.last_name, avatar_url: p.avatar_url };
+            }
+            return acc;
+          }, {} as Record<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }>);
+        }
       }
 
       const enrichedActions = (data || []).map(action => ({

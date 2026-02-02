@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, 
@@ -8,7 +8,9 @@ import {
   LogOut,
   Home,
   BookOpen,
-  Train
+  Train,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,6 +18,12 @@ import { MobileNav } from "./MobileNav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -35,6 +43,21 @@ export function AppLayout({ children }: AppLayoutProps) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { toast } = useToast();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // Persist sidebar state
+  useEffect(() => {
+    const saved = localStorage.getItem('sidebar-collapsed');
+    if (saved !== null) {
+      setIsCollapsed(saved === 'true');
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    const newState = !isCollapsed;
+    setIsCollapsed(newState);
+    localStorage.setItem('sidebar-collapsed', String(newState));
+  };
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -49,80 +72,144 @@ export function AppLayout({ children }: AppLayoutProps) {
     }
   };
 
+  const NavButton = ({ item, isActive }: { item: typeof navItems[0]; isActive: boolean }) => {
+    const button = (
+      <Button
+        variant={isActive ? "default" : "ghost"}
+        className={cn(
+          "w-full justify-start gap-3 transition-all duration-200",
+          isCollapsed ? "px-3 justify-center" : "px-4",
+          isActive 
+            ? "bg-secondary text-secondary-foreground shadow-[2px_2px_0px_hsl(var(--foreground))]" 
+            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border-transparent"
+        )}
+        onClick={() => navigate(item.path)}
+      >
+        <item.icon className={cn("h-5 w-5 shrink-0", isActive && "animate-bounce-subtle")} />
+        {!isCollapsed && <span className="truncate">{item.label}</span>}
+      </Button>
+    );
+
+    if (isCollapsed) {
+      return (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipContent side="right" className="font-medium">
+            {item.label}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+
+    return button;
+  };
+
   return (
-    <div className="min-h-screen bg-background memphis-dots">
-      {/* Desktop Sidebar */}
-      {!isMobile && (
-        <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r-3 border-foreground bg-sidebar">
-          <div className="flex h-full flex-col">
-            {/* Logo */}
-            <div className="flex items-center gap-3 border-b-3 border-foreground px-6 py-5 bg-accent">
-              <div className="flex h-12 w-12 items-center justify-center border-3 border-foreground bg-primary shadow-[4px_4px_0px_hsl(var(--foreground))]">
-                <Home className="h-6 w-6 text-primary-foreground" />
+    <TooltipProvider>
+      <div className="min-h-screen bg-background memphis-dots">
+        {/* Desktop Sidebar */}
+        {!isMobile && (
+          <aside 
+            className={cn(
+              "fixed left-0 top-0 z-40 h-screen border-r-3 border-foreground bg-sidebar transition-all duration-300 ease-out",
+              isCollapsed ? "w-[72px]" : "w-64"
+            )}
+          >
+            <div className="flex h-full flex-col">
+              {/* Logo */}
+              <div className={cn(
+                "flex items-center gap-3 border-b-3 border-foreground bg-accent transition-all duration-300",
+                isCollapsed ? "px-3 py-4 justify-center" : "px-5 py-4"
+              )}>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border-3 border-foreground bg-primary shadow-[3px_3px_0px_hsl(var(--foreground))] transition-transform hover:scale-105">
+                  <Home className="h-5 w-5 text-primary-foreground" />
+                </div>
+                {!isCollapsed && (
+                  <div className="min-w-0 animate-in fade-in-0 slide-in-from-left-2 duration-200">
+                    <h1 className="font-black text-base text-foreground uppercase tracking-tight truncate">
+                      Cottage Control
+                    </h1>
+                    <p className="text-[10px] text-foreground/70 uppercase tracking-wide">
+                      Automation Center
+                    </p>
+                  </div>
+                )}
               </div>
-              <div>
-                <h1 className="font-black text-lg text-foreground uppercase tracking-tight">Cottage Control</h1>
-                <p className="text-xs text-foreground/70 uppercase tracking-wide">Automation Center</p>
-              </div>
-            </div>
 
-            {/* Navigation */}
-            <nav className="flex-1 space-y-2 px-3 py-4 bg-sidebar">
-              {navItems.map((item) => {
-                const isActive = location.pathname === item.path;
-                return (
-                  <Button
-                    key={item.path}
-                    variant={isActive ? "default" : "ghost"}
-                    className={cn(
-                      "w-full justify-start gap-3 px-4",
-                      isActive 
-                        ? "bg-secondary text-secondary-foreground" 
-                        : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground border-transparent"
-                    )}
-                    onClick={() => navigate(item.path)}
-                  >
-                    <item.icon className="h-5 w-5" />
-                    {item.label}
-                  </Button>
-                );
-              })}
-            </nav>
-
-            {/* Logout */}
-            <div className="border-t-3 border-foreground p-3 bg-destructive/10">
-              <Button
-                variant="ghost"
-                className="w-full justify-start gap-3 px-4 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent"
-                onClick={handleLogout}
+              {/* Collapse Toggle */}
+              <button
+                onClick={toggleCollapsed}
+                className={cn(
+                  "absolute -right-3 top-20 z-50 flex h-6 w-6 items-center justify-center",
+                  "rounded-full border-2 border-foreground bg-background shadow-sm",
+                  "transition-all duration-200 hover:bg-accent hover:scale-110"
+                )}
               >
-                <LogOut className="h-5 w-5" />
-                Sign Out
-              </Button>
+                {isCollapsed ? (
+                  <ChevronRight className="h-3 w-3" />
+                ) : (
+                  <ChevronLeft className="h-3 w-3" />
+                )}
+              </button>
+
+              {/* Navigation */}
+              <nav className="flex-1 space-y-1 px-2 py-4 bg-sidebar overflow-y-auto scrollbar-thin">
+                {navItems.map((item) => {
+                  const isActive = location.pathname === item.path;
+                  return (
+                    <NavButton key={item.path} item={item} isActive={isActive} />
+                  );
+                })}
+              </nav>
+
+              {/* Logout */}
+              <div className="border-t-3 border-foreground p-2 bg-destructive/10">
+                {isCollapsed ? (
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-center px-3 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent transition-colors"
+                        onClick={handleLogout}
+                      >
+                        <LogOut className="h-5 w-5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="font-medium">
+                      Sign Out
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start gap-3 px-4 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent transition-colors"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="h-5 w-5" />
+                    Sign Out
+                  </Button>
+                )}
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* Main Content */}
+        <main className={cn(
+          "min-h-screen transition-all duration-300",
+          !isMobile && (isCollapsed ? "ml-[72px]" : "ml-64"),
+          isMobile && "pb-24"
+        )}>
+          <div className="container mx-auto max-w-6xl px-4 py-6 sm:px-6">
+            <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-4 sm:p-6 page-enter">
+              {children}
             </div>
           </div>
-        </aside>
-      )}
+        </main>
 
-      {/* Main Content */}
-      <main className={cn(
-        "min-h-screen",
-        !isMobile && "ml-64",
-        isMobile && "pb-20"
-      )}>
-        <div className="container mx-auto max-w-6xl px-4 py-6">
-          {/*
-            Content surface: keep the whimsical patterned canvas, but ensure
-            all text sits on a high-contrast, solid layer.
-          */}
-          <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-4 sm:p-6">
-            {children}
-          </div>
-        </div>
-      </main>
-
-      {/* Mobile Bottom Navigation */}
-      {isMobile && <MobileNav />}
-    </div>
+        {/* Mobile Bottom Navigation */}
+        {isMobile && <MobileNav />}
+      </div>
+    </TooltipProvider>
   );
 }

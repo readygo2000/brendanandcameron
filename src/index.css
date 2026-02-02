@@ -2,8 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Memphis Design System
-   Bold, electric colors with playful geometry - "Less is Bore" */
+/* Memphis Design System - Modernized
+   Bold, electric colors with playful geometry - "Less is Bore" 
+   Enhanced with smooth transitions and modern UX patterns */
 
 @layer base {
   :root {
@@ -76,6 +77,10 @@
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 0 0% 20%;
     --sidebar-ring: 50 100% 50%;
+
+    /* Success color */
+    --success: 145 100% 40%;
+    --success-foreground: 0 0% 100%;
   }
 
   .dark {
@@ -146,6 +151,10 @@
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 0 0% 15%;
     --sidebar-ring: 50 100% 55%;
+
+    /* Success color */
+    --success: 145 100% 45%;
+    --success-foreground: 0 0% 100%;
   }
 }
 
@@ -154,9 +163,44 @@
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'Inter', system-ui, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* Improved focus states for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Smooth scrolling for scrollable areas */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 3px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
   }
 }
 
@@ -189,8 +233,8 @@
 
   /* Memphis geometric patterns */
   .memphis-dots {
-    background-image: radial-gradient(circle, hsl(var(--primary) / 0.18) 2px, transparent 2px);
-    background-size: 20px 20px;
+    background-image: radial-gradient(circle, hsl(var(--primary) / 0.12) 2px, transparent 2px);
+    background-size: 24px 24px;
   }
 
   .memphis-stripes {
@@ -198,33 +242,188 @@
       45deg,
       transparent,
       transparent 10px,
-      hsl(var(--accent) / 0.18) 10px,
-      hsl(var(--accent) / 0.18) 20px
+      hsl(var(--accent) / 0.12) 10px,
+      hsl(var(--accent) / 0.12) 20px
     );
   }
 
   .memphis-zigzag {
-    background-image: linear-gradient(135deg, hsl(var(--secondary) / 0.12) 25%, transparent 25%),
-      linear-gradient(225deg, hsl(var(--secondary) / 0.12) 25%, transparent 25%),
-      linear-gradient(45deg, hsl(var(--secondary) / 0.12) 25%, transparent 25%),
-      linear-gradient(315deg, hsl(var(--secondary) / 0.12) 25%, transparent 25%);
-    background-size: 20px 20px;
+    background-image: linear-gradient(135deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
+      linear-gradient(225deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
+      linear-gradient(45deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
+      linear-gradient(315deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%);
+    background-size: 24px 24px;
   }
 
-  /* Bold Memphis shadows */
+  /* Modern Memphis shadows with smooth transitions */
   .memphis-shadow {
+    box-shadow: 4px 4px 0px hsl(var(--foreground));
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .memphis-shadow:hover {
     box-shadow: 6px 6px 0px hsl(var(--foreground));
   }
 
   .memphis-shadow-primary {
-    box-shadow: 6px 6px 0px hsl(var(--primary));
+    box-shadow: 4px 4px 0px hsl(var(--primary));
+    transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .memphis-shadow-secondary {
-    box-shadow: 6px 6px 0px hsl(var(--secondary));
+    box-shadow: 4px 4px 0px hsl(var(--secondary));
+    transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .memphis-shadow-accent {
-    box-shadow: 6px 6px 0px hsl(var(--accent));
+    box-shadow: 4px 4px 0px hsl(var(--accent));
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  /* Interactive card hover effect */
+  .card-interactive {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .card-interactive:hover {
+    @apply -translate-y-0.5;
+    box-shadow: 6px 6px 0px hsl(var(--foreground));
+  }
+
+  .card-interactive:active {
+    @apply translate-y-0;
+    box-shadow: 2px 2px 0px hsl(var(--foreground));
+  }
+
+  /* Skeleton loading animation */
+  .skeleton {
+    @apply animate-pulse bg-muted rounded;
+  }
+
+  /* Safe area padding for mobile devices */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* Touch-friendly sizing */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+
+  /* Smooth page transitions */
+  .page-enter {
+    @apply animate-in fade-in-0 slide-in-from-bottom-2 duration-300;
+  }
+
+  /* Staggered list animations */
+  .stagger-item {
+    @apply animate-in fade-in-0 slide-in-from-bottom-2;
+  }
+
+  /* Glass morphism effect for overlays */
+  .glass {
+    @apply bg-background/80 backdrop-blur-md;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent;
+  }
+
+  /* Status indicator pulse */
+  .status-online {
+    @apply relative;
+  }
+
+  .status-online::after {
+    content: '';
+    @apply absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-success;
+    animation: pulse-ring 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Improved text truncation */
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Custom animations */
+@keyframes slide-up-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bounce-subtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up-fade 0.4s ease-out;
+}
+
+.animate-bounce-subtle {
+  animation: bounce-subtle 0.5s ease-in-out;
+}
+
+/* Responsive typography */
+@layer base {
+  h1 {
+    @apply text-2xl sm:text-3xl font-black tracking-tight;
+  }
+
+  h2 {
+    @apply text-xl sm:text-2xl font-bold tracking-tight;
+  }
+
+  h3 {
+    @apply text-lg sm:text-xl font-semibold;
+  }
+
+  h4 {
+    @apply text-base sm:text-lg font-semibold;
   }
 }

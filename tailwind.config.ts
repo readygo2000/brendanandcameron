@@ -90,6 +90,11 @@ export default {
           smartthings: "hsl(var(--platform-smartthings))",
           whisker: "hsl(var(--platform-whisker))",
         },
+        // Success color
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

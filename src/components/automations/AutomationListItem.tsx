@@ -1,0 +1,114 @@
+import { useState, useEffect } from "react";
+import { Clock, Zap, Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { Automation } from "@/hooks/useAutomations";
+import { Edit, Trash2, Star } from "lucide-react";
+
+interface AutomationListItemProps {
+  automation: Automation;
+  isAdmin: boolean;
+  onEdit: (automation: Automation) => void;
+  onDelete: (id: string) => void;
+  onToggle: (id: string, enabled: boolean) => void;
+  onExpand: () => void;
+}
+
+const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const formatScheduleDays = (days: number[]): string => {
+  if (days.length === 7) return 'Every day';
+  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return 'Weekdays';
+  if (days.length === 2 && days.includes(0) && days.includes(6)) return 'Weekends';
+  return days.map(d => DAYS_OF_WEEK[d]).join(', ');
+};
+
+const formatTime = (time: string): string => {
+  const [hours, minutes] = time.split(':');
+  const h = parseInt(hours, 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${minutes} ${ampm}`;
+};
+
+export function AutomationListItem({ 
+  automation, 
+  isAdmin, 
+  onEdit, 
+  onDelete, 
+  onToggle,
+  onExpand
+}: AutomationListItemProps) {
+  return (
+    <div 
+      className={cn(
+        "flex items-center gap-3 p-3 border rounded-lg bg-card hover:bg-accent/50 transition-colors cursor-pointer",
+        !automation.enabled && "opacity-60"
+      )}
+      onClick={onExpand}
+    >
+      {/* Icon */}
+      <div className={cn(
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+        automation.enabled 
+          ? "bg-primary/10 text-primary" 
+          : "bg-muted text-muted-foreground"
+      )}>
+        {automation.trigger_type === 'manual' ? (
+          <Play className="h-4 w-4" />
+        ) : (
+          <Clock className="h-4 w-4" />
+        )}
+      </div>
+      
+      {/* Info */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <h3 className="font-medium text-sm text-foreground truncate">{automation.name}</h3>
+          <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+            {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
+          </Badge>
+          {automation.is_system_quick_action && (
+            <Star className="h-3 w-3 fill-amber-500 text-amber-500 shrink-0" />
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground truncate">
+          {automation.trigger_type === 'scheduled' 
+            ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
+            : `${automation.actions.length} action${automation.actions.length !== 1 ? 's' : ''}`}
+        </p>
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        {isAdmin && (
+          <>
+            <Switch
+              checked={automation.enabled}
+              onCheckedChange={(checked) => onToggle(automation.id, checked)}
+              className="scale-90"
+            />
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => onEdit(automation)}
+            >
+              <Edit className="h-3 w-3 text-muted-foreground" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => onDelete(automation.id)}
+            >
+              <Trash2 className="h-3 w-3 text-destructive" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

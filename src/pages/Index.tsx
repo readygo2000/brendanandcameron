@@ -6,11 +6,13 @@ import { RecentActions } from "@/components/dashboard/RecentActions";
 import { Shortcuts } from "@/components/dashboard/Shortcuts";
 import { UpcomingAutomations } from "@/components/dashboard/UpcomingAutomations";
 import { FavoriteDevices } from "@/components/dashboard/FavoriteDevices";
+import { GuideFavorites } from "@/components/dashboard/GuideFavorites";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
 import { useUserSettings, DashboardSection } from "@/hooks/useUserSettings";
+import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
@@ -50,6 +52,9 @@ const Index = () => {
     settings, 
     updateDashboardSectionOrder 
   } = useUserSettings(session?.user?.id);
+  const {
+    dashboardFavorites,
+  } = useGuideFavorites(session?.user?.id);
   
   // Get manual automations for quick actions
   const manualAutomations = automations.filter(a => a.trigger_type === 'manual');
@@ -226,6 +231,18 @@ const Index = () => {
           <UpcomingAutomations 
             key={sectionKey}
             automations={automations}
+            showReorderControls={isReorderMode}
+            onMoveUp={() => moveSection(sectionKey, 'up')}
+            onMoveDown={() => moveSection(sectionKey, 'down')}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+          />
+        );
+      case 'guide_favorites':
+        return (
+          <GuideFavorites
+            key={sectionKey}
+            dashboardFavorites={dashboardFavorites}
             showReorderControls={isReorderMode}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}

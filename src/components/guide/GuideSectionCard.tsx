@@ -1,0 +1,245 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { 
+  Star, 
+  Pencil, 
+  Trash2, 
+  Save, 
+  X, 
+  ChevronUp, 
+  ChevronDown,
+  GripVertical,
+  LayoutDashboard 
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { GuideFavorite } from "@/hooks/useGuideFavorites";
+
+interface GuideSection {
+  id: string;
+  title: string;
+  content: string;
+  sort_order: number;
+}
+
+interface GuideSectionCardProps {
+  section: GuideSection;
+  isAdmin: boolean;
+  isFavorite: boolean;
+  favorite: GuideFavorite | undefined;
+  canAddMoreFavorites: boolean;
+  isEditing: boolean;
+  editTitle: string;
+  editContent: string;
+  searchQuery: string;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onSaveEdit: () => void;
+  onSetEditTitle: (title: string) => void;
+  onSetEditContent: (content: string) => void;
+  onDelete: () => void;
+  onToggleFavorite: () => void;
+  onToggleShowOnDashboard: () => void;
+  onMoveFavoriteUp: () => void;
+  onMoveFavoriteDown: () => void;
+  canMoveFavoriteUp: boolean;
+  canMoveFavoriteDown: boolean;
+  onAdminMoveUp?: () => void;
+  onAdminMoveDown?: () => void;
+  canAdminMoveUp?: boolean;
+  canAdminMoveDown?: boolean;
+  isPending?: boolean;
+}
+
+export function GuideSectionCard({
+  section,
+  isAdmin,
+  isFavorite,
+  favorite,
+  canAddMoreFavorites,
+  isEditing,
+  editTitle,
+  editContent,
+  searchQuery,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onSetEditTitle,
+  onSetEditContent,
+  onDelete,
+  onToggleFavorite,
+  onToggleShowOnDashboard,
+  onMoveFavoriteUp,
+  onMoveFavoriteDown,
+  canMoveFavoriteUp,
+  canMoveFavoriteDown,
+  onAdminMoveUp,
+  onAdminMoveDown,
+  canAdminMoveUp,
+  canAdminMoveDown,
+  isPending,
+}: GuideSectionCardProps) {
+  const highlightText = (text: string, query: string) => {
+    if (!query.trim()) return text;
+    const parts = text.split(new RegExp(`(${query})`, 'gi'));
+    return parts.map((part, i) => 
+      part.toLowerCase() === query.toLowerCase() 
+        ? <mark key={i} className="bg-accent text-accent-foreground px-0.5">{part}</mark>
+        : part
+    );
+  };
+
+  if (isEditing) {
+    return (
+      <Card className="border-primary">
+        <CardContent className="space-y-4 pt-6">
+          <Input
+            value={editTitle}
+            onChange={(e) => onSetEditTitle(e.target.value)}
+            placeholder="Section title..."
+          />
+          <Textarea
+            value={editContent}
+            onChange={(e) => onSetEditContent(e.target.value)}
+            rows={6}
+            className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
+          />
+          <div className="flex gap-2">
+            <Button onClick={onSaveEdit} disabled={isPending}>
+              <Save className="h-4 w-4 mr-2" />
+              Save
+            </Button>
+            <Button variant="outline" onClick={onCancelEdit}>
+              <X className="h-4 w-4 mr-2" />
+              Cancel
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className={cn(isFavorite && "ring-2 ring-primary/50")}>
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div className="flex items-start gap-2">
+          {/* Favorite reorder controls */}
+          {isFavorite && (
+            <div className="flex flex-col gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                onClick={onMoveFavoriteUp}
+                disabled={!canMoveFavoriteUp}
+              >
+                <ChevronUp className="h-3 w-3" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                onClick={onMoveFavoriteDown}
+                disabled={!canMoveFavoriteDown}
+              >
+                <ChevronDown className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+          
+          <CardTitle className="text-lg font-bold">
+            {highlightText(section.title, searchQuery)}
+          </CardTitle>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {/* Favorite star button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleFavorite}
+            disabled={!isFavorite && !canAddMoreFavorites}
+            title={isFavorite ? "Remove from favorites" : canAddMoreFavorites ? "Add to favorites" : "Favorites limit reached (3)"}
+          >
+            <Star 
+              className={cn(
+                "h-4 w-4",
+                isFavorite ? "fill-primary text-primary" : "text-muted-foreground"
+              )} 
+            />
+          </Button>
+
+          {/* Admin controls for global reordering */}
+          {isAdmin && (
+            <>
+              <div className="flex flex-col gap-0.5 ml-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-5 w-5"
+                  onClick={onAdminMoveUp}
+                  disabled={!canAdminMoveUp}
+                  title="Move section up (all users)"
+                >
+                  <ChevronUp className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-5 w-5"
+                  onClick={onAdminMoveDown}
+                  disabled={!canAdminMoveDown}
+                  title="Move section down (all users)"
+                >
+                  <ChevronDown className="h-3 w-3" />
+                </Button>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onStartEdit}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onDelete}
+                disabled={isPending}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-3">
+        <div className="whitespace-pre-wrap text-muted-foreground">
+          {highlightText(section.content, searchQuery)}
+        </div>
+
+        {/* Show on dashboard toggle - only visible when favorited */}
+        {isFavorite && favorite && (
+          <div className="flex items-center gap-2 pt-2 border-t">
+            <Switch
+              id={`dashboard-${section.id}`}
+              checked={favorite.show_on_dashboard}
+              onCheckedChange={onToggleShowOnDashboard}
+            />
+            <Label 
+              htmlFor={`dashboard-${section.id}`}
+              className="text-sm text-muted-foreground flex items-center gap-1 cursor-pointer"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              Show on Dashboard
+            </Label>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

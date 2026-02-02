@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
+import { DeviceListItem } from "@/components/devices/DeviceListItem";
 import { AddDeviceDialog } from "@/components/devices/AddDeviceDialog";
 import { EditDeviceDialog } from "@/components/devices/EditDeviceDialog";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useDeviceOptions } from "@/hooks/useDeviceOptions";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
+import { useUserSettings } from "@/hooks/useUserSettings";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
-import { Search, Filter, Plus, Loader2, History, Star } from "lucide-react";
+import { Search, Filter, Plus, History, Star, LayoutGrid, List } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -20,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -81,6 +84,13 @@ export default function Devices() {
     maxFavorites, 
     currentCount 
   } = useDeviceFavorites(session?.user?.id);
+  const { settings: userSettings, updateDeviceViewMode } = useUserSettings(session?.user?.id);
+  
+  const handleViewModeChange = (value: string) => {
+    if (value === "tile" || value === "list") {
+      updateDeviceViewMode(value);
+    }
+  };
 
   const fetchDevices = useCallback(async () => {
     const { data, error } = await supabase
@@ -248,7 +258,22 @@ export default function Devices() {
               className="pl-10"
             />
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
+            {/* View Toggle */}
+            <ToggleGroup 
+              type="single" 
+              value={userSettings.device_view_mode} 
+              onValueChange={handleViewModeChange}
+              className="border rounded-md"
+            >
+              <ToggleGroupItem value="tile" aria-label="Tile view" className="h-9 px-3">
+                <LayoutGrid className="h-4 w-4" />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="list" aria-label="List view" className="h-9 px-3">
+                <List className="h-4 w-4" />
+              </ToggleGroupItem>
+            </ToggleGroup>
+            
             {/* Room Filter */}
             <Popover open={roomFilterOpen} onOpenChange={setRoomFilterOpen}>
               <PopoverTrigger asChild>
@@ -337,7 +362,7 @@ export default function Devices() {
           </div>
         </div>
 
-        {/* Device Grid */}
+        {/* Device Grid/List */}
         {filteredDevices.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
@@ -355,6 +380,36 @@ export default function Devices() {
                 Add Your First Device
               </Button>
             )}
+          </div>
+        ) : userSettings.device_view_mode === "list" ? (
+          <div className="space-y-2">
+            {filteredDevices.map((device) => (
+              <DeviceListItem
+                key={device.id}
+                device={device}
+                isAdmin={isAdmin}
+                isFavorite={isFavorite(device.id)}
+                canFavorite={canAddMore()}
+                onToggleFavorite={toggleFavorite}
+                onEdit={(id) => {
+                  const dev = devices.find(d => d.id === id);
+                  if (dev) {
+                    setDeviceToEdit(dev);
+                    setEditDialogOpen(true);
+                  }
+                }}
+                onDelete={(id) => {
+                  const dev = devices.find(d => d.id === id);
+                  if (dev) {
+                    setDeviceToDelete(dev);
+                    setDeleteDialogOpen(true);
+                  }
+                }}
+                onAction={async (deviceId, actionType, _webhookUrl) => {
+                  await logAction(deviceId, actionType);
+                }}
+              />
+            ))}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

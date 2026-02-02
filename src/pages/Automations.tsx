@@ -4,14 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Plus, Clock, Zap, Trash2, Edit, Play, Star } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Plus, Zap } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { useAutomations, Automation } from "@/hooks/useAutomations";
 import { useAuth } from "@/hooks/useAuth";
 import { AutomationDialog } from "@/components/automations/AutomationDialog";
+import { AutomationCard } from "@/components/automations/AutomationCard";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,23 +20,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
-const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const formatScheduleDays = (days: number[]): string => {
-  if (days.length === 7) return 'Every day';
-  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return 'Weekdays';
-  if (days.length === 2 && days.includes(0) && days.includes(6)) return 'Weekends';
-  return days.map(d => DAYS_OF_WEEK[d]).join(', ');
-};
-
-const formatTime = (time: string): string => {
-  const [hours, minutes] = time.split(':');
-  const h = parseInt(hours, 10);
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const hour12 = h % 12 || 12;
-  return `${hour12}:${minutes} ${ampm}`;
-};
 
 export default function Automations() {
   const [session, setSession] = useState<Session | null>(null);
@@ -163,76 +144,14 @@ export default function Automations() {
         ) : (
           <div className="space-y-4">
             {automations.map((automation) => (
-              <Card key={automation.id} className={cn(
-                "transition-all hover:shadow-md",
-                !automation.enabled && "opacity-60"
-              )}>
-                <CardContent className="flex items-center gap-4 p-4">
-                  {/* Status Indicator */}
-                  <div className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-xl",
-                    automation.enabled 
-                      ? "bg-primary/10 text-primary" 
-                      : "bg-muted text-muted-foreground"
-                  )}>
-                    {automation.trigger_type === 'manual' ? (
-                      <Play className="h-6 w-6" />
-                    ) : (
-                      <Clock className="h-6 w-6" />
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold text-foreground">{automation.name}</h3>
-                      <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-xs">
-                        {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
-                      </Badge>
-                      <Badge variant="outline" className="text-xs">
-                        {automation.actions.length} action{automation.actions.length !== 1 ? 's' : ''}
-                      </Badge>
-                      {automation.is_system_quick_action && (
-                        <Badge variant="secondary" className="text-xs gap-1">
-                          <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                          Quick Action
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground truncate">
-                      {automation.trigger_type === 'scheduled' 
-                        ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
-                        : 'Run manually or via quick action'}
-                    </p>
-                  </div>
-
-                  {/* Controls */}
-                  <div className="flex items-center gap-2">
-                    {isAdmin && (
-                      <>
-                        <Switch
-                          checked={automation.enabled}
-                          onCheckedChange={(checked) => toggleAutomation(automation.id, checked)}
-                        />
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          onClick={() => handleEditAutomation(automation)}
-                        >
-                          <Edit className="h-4 w-4 text-muted-foreground" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          onClick={() => setDeleteId(automation.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+              <AutomationCard
+                key={automation.id}
+                automation={automation}
+                isAdmin={isAdmin}
+                onEdit={handleEditAutomation}
+                onDelete={setDeleteId}
+                onToggle={toggleAutomation}
+              />
             ))}
           </div>
         )}

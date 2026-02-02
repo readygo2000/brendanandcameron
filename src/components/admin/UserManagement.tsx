@@ -19,7 +19,8 @@ import {
   X,
   Key,
   Trash2,
-  Pencil
+  Pencil,
+  RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateUserDialog } from "./CreateUserDialog";
@@ -50,11 +51,31 @@ interface UserProfile {
   is_google_user?: boolean;
 }
 
+type UserStatus = 'active' | 'revoked' | 'pending';
+
+function getUserStatus(user: UserProfile): UserStatus {
+  // Pending: has PIN and no user_id (hasn't signed up yet)
+  if (user.pin && !user.user_id) {
+    return 'pending';
+  }
+  
+  // Revoked: not approved OR access has expired
+  const isExpired = user.access_expires_at 
+    ? new Date(user.access_expires_at) < new Date() 
+    : false;
+  
+  if (!user.approved || isExpired) {
+    return 'revoked';
+  }
+  
+  // Active: approved and not expired
+  return 'active';
+}
+
 export function UserManagement() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [pendingApprovals, setPendingApprovals] = useState<Record<string, Date | undefined>>({});
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const { toast } = useToast();
@@ -122,13 +143,6 @@ export function UserManagement() {
         description: data.message,
       });
       
-      // Clear pending approval date
-      setPendingApprovals(prev => {
-        const next = { ...prev };
-        delete next[userId];
-        return next;
-      });
-      
       await fetchUsers();
     } catch (error) {
       console.error('Action error:', error);
@@ -172,20 +186,15 @@ export function UserManagement() {
     }
   };
 
-  const handleApproveWithExpiration = (userId: string, email: string) => {
-    const expirationDate = pendingApprovals[userId];
-    const accessExpiresAt = expirationDate ? expirationDate.toISOString() : null;
-    handleAction('approve', userId, email, accessExpiresAt);
+  const handleReactivate = async (userId: string, userName: string) => {
+    // Reactivate by approving with no expiration (or they can set one)
+    await handleAction('approve', userId, userName, null);
   };
 
-  const isAccessExpired = (expiresAt: string | null) => {
-    if (!expiresAt) return false;
-    return new Date(expiresAt) < new Date();
-  };
-
-  // Pending users are those with a PIN (not yet claimed) or unapproved with user_id
-  const pendingUsers = users.filter(u => u.pin && !u.user_id);
-  const approvedUsers = users.filter(u => u.approved && u.user_id);
+  // Group users by status
+  const pendingUsers = users.filter(u => getUserStatus(u) === 'pending');
+  const activeUsers = users.filter(u => getUserStatus(u) === 'active');
+  const revokedUsers = users.filter(u => getUserStatus(u) === 'revoked' && u.user_id);
 
   if (loading) {
     return (
@@ -209,7 +218,7 @@ export function UserManagement() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <Key className="h-5 w-5 text-device-lights" />
-            <CardTitle>Pending Signups</CardTitle>
+            <CardTitle>Pending</CardTitle>
             {pendingUsers.length > 0 && (
               <Badge variant="secondary" className="bg-device-lights/10 text-device-lights">
                 {pendingUsers.length}
@@ -263,7 +272,7 @@ export function UserManagement() {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Delete pending signup?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This removes the unclaimed PIN for {user.first_name} {user.last_name}. They won’t be able to sign up with it.
+                            This removes the unclaimed PIN for {user.first_name} {user.last_name}. They won't be able to sign up with it.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -284,163 +293,267 @@ export function UserManagement() {
         </CardContent>
       </Card>
 
-      {/* All Users */}
+      {/* Active Users */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            <CardTitle>All Users</CardTitle>
-            <Badge variant="outline">{approvedUsers.length} approved</Badge>
+            <UserCheck className="h-5 w-5 text-device-security" />
+            <CardTitle>Active</CardTitle>
+            <Badge variant="outline" className="border-device-security/50 text-device-security">
+              {activeUsers.length}
+            </Badge>
           </div>
-          <CardDescription>Manage user access and roles</CardDescription>
+          <CardDescription>Users who can currently log in</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {approvedUsers.map((user) => {
-              const isAdmin = user.roles?.includes('admin');
-              const expired = isAccessExpired(user.access_expires_at);
-              
-              return (
-                <div
-                  key={user.id}
-                  className={cn(
-                    "flex flex-col gap-3 rounded-lg border p-3",
-                    expired && "bg-destructive/5 border-destructive/30"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium text-foreground">
-                            {user.first_name && user.last_name 
-                              ? `${user.first_name} ${user.last_name}` 
-                              : user.email}
-                          </p>
-                          {isAdmin && (
-                            <Badge className="bg-primary/10 text-primary border-primary/20">
-                              <Shield className="h-3 w-3 mr-1" />
-                              Admin
+          {activeUsers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No active users</p>
+          ) : (
+            <div className="space-y-3">
+              {activeUsers.map((user) => {
+                const isAdmin = user.roles?.includes('admin');
+                
+                return (
+                  <div
+                    key={user.id}
+                    className="flex flex-col gap-3 rounded-lg border p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-medium text-foreground">
+                              {user.first_name && user.last_name 
+                                ? `${user.first_name} ${user.last_name}` 
+                                : user.email}
+                            </p>
+                            <Badge className="bg-device-security/10 text-device-security border-device-security/20">
+                              Active
                             </Badge>
-                          )}
-                          {expired && (
-                            <Badge variant="destructive">
-                              <Clock className="h-3 w-3 mr-1" />
-                              Expired
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                          <span>{user.email}</span>
-                          <span>• Member since {new Date(user.created_at).toLocaleDateString()}</span>
-                          {user.access_expires_at && (
-                            <span className={cn(expired && "text-destructive")}>
-                              • Access {expired ? "expired" : "expires"}: {new Date(user.access_expires_at).toLocaleDateString()}
-                            </span>
-                          )}
+                            {isAdmin && (
+                              <Badge className="bg-primary/10 text-primary border-primary/20">
+                                <Shield className="h-3 w-3 mr-1" />
+                                Admin
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                            <span>{user.email}</span>
+                            <span>• Member since {new Date(user.created_at).toLocaleDateString()}</span>
+                            {user.access_expires_at && (
+                              <span>
+                                • Expires: {new Date(user.access_expires_at).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="flex flex-wrap gap-2">
-                    {/* Edit user button */}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setUserToEdit(user);
-                        setEditDialogOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4 mr-1" />
-                      Edit
-                    </Button>
                     
-                    {/* Expiration date management */}
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" size="sm">
-                          <CalendarIcon className="h-4 w-4 mr-1" />
-                          {user.access_expires_at ? "Change" : "Set"} End Date
+                    <div className="flex flex-wrap gap-2">
+                      {/* Edit user button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setUserToEdit(user);
+                          setEditDialogOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                      
+                      {/* Expiration date management */}
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="sm">
+                            <CalendarIcon className="h-4 w-4 mr-1" />
+                            {user.access_expires_at ? "Change" : "Set"} End Date
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={user.access_expires_at ? new Date(user.access_expires_at) : undefined}
+                            onSelect={(date) => {
+                              if (date) {
+                                handleAction('update_expiration', user.user_id!, user.email, date.toISOString());
+                              }
+                            }}
+                            disabled={(date) => date < new Date()}
+                            initialFocus
+                            className="p-3 pointer-events-auto"
+                          />
+                          {user.access_expires_at && (
+                            <div className="p-2 border-t">
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="w-full"
+                                onClick={() => handleAction('update_expiration', user.user_id!, user.email, null)}
+                              >
+                                Remove expiration
+                              </Button>
+                            </div>
+                          )}
+                        </PopoverContent>
+                      </Popover>
+                      
+                      {isAdmin ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleAction('remove_admin', user.user_id!, user.email)}
+                          disabled={actionLoading === `remove_admin-${user.user_id}`}
+                        >
+                          {actionLoading === `remove_admin-${user.user_id}` ? (
+                            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                          ) : (
+                            <ShieldOff className="h-4 w-4 mr-1" />
+                          )}
+                          Remove Admin
                         </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={user.access_expires_at ? new Date(user.access_expires_at) : undefined}
-                          onSelect={(date) => {
-                            if (date) {
-                              handleAction('update_expiration', user.user_id, user.email, date.toISOString());
-                            }
-                          }}
-                          disabled={(date) => date < new Date()}
-                          initialFocus
-                          className="p-3 pointer-events-auto"
-                        />
-                        {user.access_expires_at && (
-                          <div className="p-2 border-t">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="w-full"
-                              onClick={() => handleAction('update_expiration', user.user_id, user.email, null)}
-                            >
-                              Remove expiration
-                            </Button>
-                          </div>
-                        )}
-                      </PopoverContent>
-                    </Popover>
-                    
-                    {isAdmin ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAction('remove_admin', user.user_id, user.email)}
-                        disabled={actionLoading === `remove_admin-${user.user_id}`}
-                      >
-                        {actionLoading === `remove_admin-${user.user_id}` ? (
-                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                          <ShieldOff className="h-4 w-4 mr-1" />
-                        )}
-                        Remove Admin
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAction('make_admin', user.user_id, user.email)}
-                        disabled={actionLoading === `make_admin-${user.user_id}`}
-                      >
-                        {actionLoading === `make_admin-${user.user_id}` ? (
-                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                          <Shield className="h-4 w-4 mr-1" />
-                        )}
-                        Make Admin
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => handleAction('revoke', user.user_id, user.email)}
-                      disabled={actionLoading === `revoke-${user.user_id}`}
-                    >
-                      {actionLoading === `revoke-${user.user_id}` ? (
-                        <Loader2 className="h-4 w-4 mr-1 animate-spin" />
                       ) : (
-                        <UserX className="h-4 w-4 mr-1" />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleAction('make_admin', user.user_id!, user.email)}
+                          disabled={actionLoading === `make_admin-${user.user_id}`}
+                        >
+                          {actionLoading === `make_admin-${user.user_id}` ? (
+                            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                          ) : (
+                            <Shield className="h-4 w-4 mr-1" />
+                          )}
+                          Make Admin
+                        </Button>
                       )}
-                      Revoke
-                    </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => handleAction('revoke', user.user_id!, user.email)}
+                        disabled={actionLoading === `revoke-${user.user_id}`}
+                      >
+                        {actionLoading === `revoke-${user.user_id}` ? (
+                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                        ) : (
+                          <UserX className="h-4 w-4 mr-1" />
+                        )}
+                        Revoke
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Revoked Users */}
+      <Card className={cn(revokedUsers.length > 0 && "border-destructive/30")}>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <UserX className="h-5 w-5 text-destructive" />
+            <CardTitle>Revoked</CardTitle>
+            {revokedUsers.length > 0 && (
+              <Badge variant="destructive">
+                {revokedUsers.length}
+              </Badge>
+            )}
           </div>
+          <CardDescription>Users whose access has been revoked or expired</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {revokedUsers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No revoked users</p>
+          ) : (
+            <div className="space-y-3">
+              {revokedUsers.map((user) => {
+                const isExpired = user.access_expires_at 
+                  ? new Date(user.access_expires_at) < new Date() 
+                  : false;
+                const isAdmin = user.roles?.includes('admin');
+                
+                return (
+                  <div
+                    key={user.id}
+                    className="flex flex-col gap-3 rounded-lg border border-destructive/30 p-3 bg-destructive/5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-medium text-foreground">
+                              {user.first_name && user.last_name 
+                                ? `${user.first_name} ${user.last_name}` 
+                                : user.email}
+                            </p>
+                            <Badge variant="destructive">
+                              {isExpired ? (
+                                <>
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  Expired
+                                </>
+                              ) : (
+                                "Revoked"
+                              )}
+                            </Badge>
+                            {isAdmin && (
+                              <Badge className="bg-primary/10 text-primary border-primary/20">
+                                <Shield className="h-3 w-3 mr-1" />
+                                Admin
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                            <span>{user.email}</span>
+                            {isExpired && user.access_expires_at && (
+                              <span className="text-destructive">
+                                • Expired: {new Date(user.access_expires_at).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex flex-wrap gap-2">
+                      {/* Edit user button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setUserToEdit(user);
+                          setEditDialogOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                      
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-device-security hover:text-device-security"
+                        onClick={() => handleReactivate(user.user_id!, user.email)}
+                        disabled={actionLoading === `approve-${user.user_id}`}
+                      >
+                        {actionLoading === `approve-${user.user_id}` ? (
+                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4 mr-1" />
+                        )}
+                        Reactivate
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
 

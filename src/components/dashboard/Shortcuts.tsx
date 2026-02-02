@@ -1,12 +1,18 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Zap, Play, X, Loader2 } from "lucide-react";
+import { Zap, Play, X, Loader2, Info } from "lucide-react";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { Automation } from "@/hooks/useAutomations";
 import { useToast } from "@/hooks/use-toast";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
 import { DashboardSection } from "./DashboardSection";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface Device {
   id: string;
@@ -39,6 +45,45 @@ const getActionLabel = (actionType: string): string => {
   };
   return labels[actionType] || actionType;
 };
+
+const getDeviceName = (deviceId: string, devices: Device[]): string => {
+  const device = devices.find(d => d.id === deviceId);
+  return device?.name || 'Unknown Device';
+};
+
+interface ActionsTooltipProps {
+  actions: { deviceId: string; actionType: string }[];
+  devices: Device[];
+  actionCount: number;
+}
+
+function ActionsTooltip({ actions, devices, actionCount }: ActionsTooltipProps) {
+  return (
+    <TooltipProvider>
+      <Tooltip delayDuration={200}>
+        <TooltipTrigger asChild>
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground cursor-help hover:text-foreground transition-colors border-b border-dashed border-muted-foreground/50 hover:border-foreground/50">
+            {actionCount} action{actionCount !== 1 ? 's' : ''}
+            <Info className="h-3 w-3" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-xs">
+          <div className="space-y-1">
+            <p className="font-medium text-xs mb-1.5">Actions in this shortcut:</p>
+            {actions.map((action, idx) => (
+              <div key={idx} className="text-xs flex items-center gap-1.5">
+                <span className="text-muted-foreground">{idx + 1}.</span>
+                <span>{getDeviceName(action.deviceId, devices)}</span>
+                <span className="text-muted-foreground">→</span>
+                <span className="font-medium">{getActionLabel(action.actionType)}</span>
+              </div>
+            ))}
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 export function Shortcuts({ 
   devices, 
@@ -153,6 +198,8 @@ export function Shortcuts({
           const isRunning = runningShortcut === shortcut.id;
           
           if (shortcut.shortcut_type === 'automation' && shortcut.automation) {
+            const hasMultipleActions = shortcut.automation.actions.length > 1;
+            
             return (
               <div key={shortcut.id} className="relative group">
                 <Button
@@ -171,9 +218,19 @@ export function Shortcuts({
                       {shortcut.automation.name}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    {shortcut.automation.actions.length} action{shortcut.automation.actions.length !== 1 ? 's' : ''}
-                  </span>
+                  {hasMultipleActions ? (
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <ActionsTooltip 
+                        actions={shortcut.automation.actions} 
+                        devices={devices}
+                        actionCount={shortcut.automation.actions.length}
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {shortcut.automation.actions.length} action
+                    </span>
+                  )}
                 </Button>
                 
                 <Button

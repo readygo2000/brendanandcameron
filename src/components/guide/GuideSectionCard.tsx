@@ -1,9 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { RichTextEditor, RichTextContent } from "@/components/ui/rich-text-editor";
 import { 
   Star, 
   Pencil, 
@@ -12,7 +12,6 @@ import {
   X, 
   ChevronUp, 
   ChevronDown,
-  GripVertical,
   LayoutDashboard 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -92,6 +91,13 @@ export function GuideSectionCard({
     );
   };
 
+  // Strip HTML tags for search highlighting in plain text display
+  const stripHtml = (html: string): string => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return tmp.textContent || tmp.innerText || "";
+  };
+
   if (isEditing) {
     return (
       <Card className="border-primary">
@@ -101,11 +107,11 @@ export function GuideSectionCard({
             onChange={(e) => onSetEditTitle(e.target.value)}
             placeholder="Section title..."
           />
-          <Textarea
+          <RichTextEditor
             value={editContent}
-            onChange={(e) => onSetEditContent(e.target.value)}
-            rows={6}
-            className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
+            onChange={onSetEditContent}
+            placeholder="Write your guide content here..."
+            minHeight="180px"
           />
           <div className="flex gap-2">
             <Button onClick={onSaveEdit} disabled={isPending}>
@@ -220,9 +226,17 @@ export function GuideSectionCard({
       </CardHeader>
 
       <CardContent className="space-y-2 px-3 pb-3 pt-0">
-        <div className="whitespace-pre-wrap text-sm text-muted-foreground">
-          {highlightText(section.content, searchQuery)}
-        </div>
+        {/* Render content with search highlighting */}
+        {searchQuery.trim() ? (
+          <div className="text-sm text-muted-foreground">
+            {highlightText(stripHtml(section.content), searchQuery)}
+          </div>
+        ) : (
+          <RichTextContent 
+            content={section.content} 
+            className="text-sm text-muted-foreground"
+          />
+        )}
 
         {/* Show on dashboard toggle - only visible when favorited and not admin */}
         {!isAdmin && isFavorite && favorite && (

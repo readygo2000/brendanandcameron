@@ -7,13 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Search, Plus, Save, X, BookOpen } from "lucide-react";
 import { GuideSectionCard } from "@/components/guide/GuideSectionCard";
 import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 import { usePagination } from "@/hooks/usePagination";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 interface GuideSection {
   id: string;
@@ -269,12 +269,11 @@ export default function Guide() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
               />
-              <Textarea
-                placeholder="Section content... (supports basic formatting with blank lines for paragraphs)"
+              <RichTextEditor
                 value={newContent}
-                onChange={(e) => setNewContent(e.target.value)}
-                rows={6}
-                className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
+                onChange={setNewContent}
+                placeholder="Write your guide content here..."
+                minHeight="180px"
               />
               <div className="flex gap-2">
                 <Button onClick={handleAdd} disabled={addMutation.isPending}>

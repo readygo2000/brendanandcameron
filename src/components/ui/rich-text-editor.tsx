@@ -1,0 +1,238 @@
+import { useRef, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import {
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  Heading2,
+  Quote,
+  Link,
+  Undo,
+  Redo,
+  RemoveFormatting,
+} from "lucide-react";
+
+interface RichTextEditorProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  minHeight?: string;
+}
+
+const ToolbarButton = ({
+  onClick,
+  active,
+  disabled,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  title: string;
+  children: React.ReactNode;
+}) => (
+  <Button
+    type="button"
+    variant="ghost"
+    size="icon"
+    className={cn(
+      "h-8 w-8 rounded-md",
+      active && "bg-muted text-foreground"
+    )}
+    onClick={onClick}
+    disabled={disabled}
+    title={title}
+  >
+    {children}
+  </Button>
+);
+
+export function RichTextEditor({
+  value,
+  onChange,
+  placeholder = "Enter content...",
+  className,
+  minHeight = "150px",
+}: RichTextEditorProps) {
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  const execCommand = useCallback((command: string, value?: string) => {
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    // Trigger change
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  }, [onChange]);
+
+  const handleInput = useCallback(() => {
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  }, [onChange]);
+
+  const handlePaste = useCallback((e: React.ClipboardEvent) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData("text/plain");
+    document.execCommand("insertText", false, text);
+    handleInput();
+  }, [handleInput]);
+
+  const insertLink = useCallback(() => {
+    const url = prompt("Enter URL:");
+    if (url) {
+      execCommand("createLink", url);
+    }
+  }, [execCommand]);
+
+  const isCommandActive = (command: string): boolean => {
+    try {
+      return document.queryCommandState(command);
+    } catch {
+      return false;
+    }
+  };
+
+  return (
+    <div className={cn("border-3 border-foreground rounded-md bg-background overflow-hidden memphis-shadow", className)}>
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-0.5 p-1.5 border-b-2 border-foreground/20 bg-muted/30">
+        <ToolbarButton
+          onClick={() => execCommand("bold")}
+          active={isCommandActive("bold")}
+          title="Bold (Ctrl+B)"
+        >
+          <Bold className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          onClick={() => execCommand("italic")}
+          active={isCommandActive("italic")}
+          title="Italic (Ctrl+I)"
+        >
+          <Italic className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          onClick={() => execCommand("underline")}
+          active={isCommandActive("underline")}
+          title="Underline (Ctrl+U)"
+        >
+          <Underline className="h-4 w-4" />
+        </ToolbarButton>
+
+        <Separator orientation="vertical" className="h-6 mx-1" />
+
+        <ToolbarButton
+          onClick={() => execCommand("formatBlock", "h2")}
+          title="Heading"
+        >
+          <Heading2 className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          onClick={() => execCommand("formatBlock", "blockquote")}
+          title="Quote"
+        >
+          <Quote className="h-4 w-4" />
+        </ToolbarButton>
+
+        <Separator orientation="vertical" className="h-6 mx-1" />
+
+        <ToolbarButton
+          onClick={() => execCommand("insertUnorderedList")}
+          active={isCommandActive("insertUnorderedList")}
+          title="Bullet List"
+        >
+          <List className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          onClick={() => execCommand("insertOrderedList")}
+          active={isCommandActive("insertOrderedList")}
+          title="Numbered List"
+        >
+          <ListOrdered className="h-4 w-4" />
+        </ToolbarButton>
+
+        <Separator orientation="vertical" className="h-6 mx-1" />
+
+        <ToolbarButton onClick={insertLink} title="Insert Link">
+          <Link className="h-4 w-4" />
+        </ToolbarButton>
+
+        <Separator orientation="vertical" className="h-6 mx-1" />
+
+        <ToolbarButton
+          onClick={() => execCommand("removeFormat")}
+          title="Remove Formatting"
+        >
+          <RemoveFormatting className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton onClick={() => execCommand("undo")} title="Undo">
+          <Undo className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton onClick={() => execCommand("redo")} title="Redo">
+          <Redo className="h-4 w-4" />
+        </ToolbarButton>
+      </div>
+
+      {/* Editor */}
+      <div
+        ref={editorRef}
+        contentEditable
+        className={cn(
+          "p-3 focus:outline-none prose prose-sm max-w-none",
+          "prose-headings:font-bold prose-headings:text-foreground prose-headings:mt-2 prose-headings:mb-1",
+          "prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0",
+          "prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:pl-3 prose-blockquote:italic prose-blockquote:my-2",
+          "prose-a:text-primary prose-a:underline",
+          "[&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground [&:empty]:before:pointer-events-none"
+        )}
+        style={{ minHeight }}
+        onInput={handleInput}
+        onPaste={handlePaste}
+        dangerouslySetInnerHTML={{ __html: value }}
+        data-placeholder={placeholder}
+        suppressContentEditableWarning
+      />
+    </div>
+  );
+}
+
+// Component to safely render rich text content
+export function RichTextContent({
+  content,
+  className,
+}: {
+  content: string;
+  className?: string;
+}) {
+  // Check if content appears to be HTML or plain text
+  const isHtml = /<[^>]+>/.test(content);
+
+  if (!isHtml) {
+    // Plain text - render with preserved whitespace
+    return (
+      <div className={cn("whitespace-pre-wrap", className)}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "prose prose-sm max-w-none",
+        "prose-headings:font-bold prose-headings:text-foreground prose-headings:mt-2 prose-headings:mb-1",
+        "prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0",
+        "prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:pl-3 prose-blockquote:italic prose-blockquote:my-2",
+        "prose-a:text-primary prose-a:underline",
+        className
+      )}
+      dangerouslySetInnerHTML={{ __html: content }}
+    />
+  );
+}

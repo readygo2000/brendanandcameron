@@ -82,8 +82,27 @@ export function RichTextEditor({
   }, [value]);
 
   const execCommand = useCallback((command: string, commandValue?: string) => {
+    // Ensure focus is on the editor before executing command
+    if (editorRef.current) {
+      editorRef.current.focus();
+      
+      // For list commands, we need to ensure there's a selection or cursor position
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount === 0) {
+        // If no selection, place cursor at the end
+        const range = document.createRange();
+        range.selectNodeContents(editorRef.current);
+        range.collapse(false);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    
     document.execCommand(command, false, commandValue);
+    
+    // Refocus after command
     editorRef.current?.focus();
+    
     // Trigger change after command
     if (editorRef.current) {
       onChange(editorRef.current.innerHTML);

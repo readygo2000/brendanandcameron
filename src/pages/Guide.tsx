@@ -1,5 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Plus, Pencil, Trash2, Save, X, GripVertical, BookOpen } from "lucide-react";
+import { Search, Plus, Save, X, BookOpen } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { GuideSectionCard } from "@/components/guide/GuideSectionCard";
+import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 
 interface GuideSection {
   id: string;
@@ -21,9 +24,10 @@ interface GuideSection {
 }
 
 export default function Guide() {
-  const { loading: authLoading, isAdmin } = useAuth();
+  const { loading: authLoading, isAdmin, session } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -32,6 +36,30 @@ export default function Guide() {
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
+
+  const {
+    favorites,
+    isFavorite,
+    getFavorite,
+    canAddMore,
+    toggleFavorite,
+    toggleShowOnDashboard,
+    reorderFavorites,
+    favoriteSectionIds,
+  } = useGuideFavorites(session?.user?.id);
+
+  // Scroll to section if query param is present
+  useEffect(() => {
+    const sectionId = searchParams.get('section');
+    if (sectionId) {
+      setTimeout(() => {
+        const element = document.getElementById(`section-${sectionId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 100);
+    }
+  }, [searchParams]);
 
   // Fetch guide sections
   const { data: sections = [], isLoading } = useQuery({
@@ -47,28 +75,29 @@ export default function Guide() {
     },
   });
 
+  // Organize sections: favorites first (in user's order), then rest
+  const organizedSections = useMemo(() => {
+    const favoritedSections = favorites
+      .map(fav => sections.find(s => s.id === fav.section_id))
+      .filter((s): s is GuideSection => s !== undefined);
+    
+    const nonFavoritedSections = sections.filter(
+      s => !favoriteSectionIds.includes(s.id)
+    );
+    
+    return [...favoritedSections, ...nonFavoritedSections];
+  }, [sections, favorites, favoriteSectionIds]);
+
   // Filter sections based on search
   const filteredSections = useMemo(() => {
-    if (!searchQuery.trim()) return sections;
+    if (!searchQuery.trim()) return organizedSections;
     
     const query = searchQuery.toLowerCase();
-    return sections.filter(section => 
+    return organizedSections.filter(section => 
       section.title.toLowerCase().includes(query) ||
       section.content.toLowerCase().includes(query)
     );
-  }, [sections, searchQuery]);
-
-  // Highlight matching text
-  const highlightText = (text: string, query: string) => {
-    if (!query.trim()) return text;
-    
-    const parts = text.split(new RegExp(`(${query})`, 'gi'));
-    return parts.map((part, i) => 
-      part.toLowerCase() === query.toLowerCase() 
-        ? <mark key={i} className="bg-accent text-accent-foreground px-0.5">{part}</mark>
-        : part
-    );
-  };
+  }, [organizedSections, searchQuery]);
 
   // Add mutation
   const addMutation = useMutation({
@@ -128,6 +157,40 @@ export default function Guide() {
     },
   });
 
+  // Admin reorder mutation
+  const reorderMutation = useMutation({
+    mutationFn: async ({ id, newOrder }: { id: string; newOrder: number }) => {
+      const { error } = await supabase
+        .from('guide_sections')
+        .update({ sort_order: newOrder })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['guide-sections'] });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleAdminMove = async (sectionId: string, direction: 'up' | 'down') => {
+    // Only work with non-favorited sections for admin ordering
+    const nonFavoritedSections = sections.filter(s => !favoriteSectionIds.includes(s.id));
+    const currentIndex = nonFavoritedSections.findIndex(s => s.id === sectionId);
+    if (currentIndex === -1) return;
+
+    const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (newIndex < 0 || newIndex >= nonFavoritedSections.length) return;
+
+    const currentSection = nonFavoritedSections[currentIndex];
+    const swapSection = nonFavoritedSections[newIndex];
+
+    // Swap sort orders
+    await reorderMutation.mutateAsync({ id: currentSection.id, newOrder: swapSection.sort_order });
+    await reorderMutation.mutateAsync({ id: swapSection.id, newOrder: currentSection.sort_order });
+  };
+
   const startEditing = (section: GuideSection) => {
     setEditingId(section.id);
     setEditTitle(section.title);
@@ -148,6 +211,10 @@ export default function Guide() {
   const handleAdd = () => {
     if (!newTitle.trim() || !newContent.trim()) return;
     addMutation.mutate({ title: newTitle, content: newContent });
+  };
+
+  const getFavoritePosition = (sectionId: string): number => {
+    return favorites.findIndex(f => f.section_id === sectionId);
   };
 
   if (authLoading || isLoading) {
@@ -247,67 +314,45 @@ export default function Guide() {
                 </CardContent>
               </Card>
             ) : (
-              filteredSections.map((section) => (
-                <Card key={section.id}>
-                  {editingId === section.id ? (
-                    <CardContent className="space-y-4 pt-6">
-                      <Input
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                        placeholder="Section title..."
-                      />
-                      <Textarea
-                        value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
-                        rows={6}
-                        className="border-3 border-foreground shadow-[4px_4px_0px_hsl(var(--foreground))]"
-                      />
-                      <div className="flex gap-2">
-                        <Button onClick={saveEdit} disabled={updateMutation.isPending}>
-                          <Save className="h-4 w-4 mr-2" />
-                          Save
-                        </Button>
-                        <Button variant="outline" onClick={cancelEditing}>
-                          <X className="h-4 w-4 mr-2" />
-                          Cancel
-                        </Button>
-                      </div>
-                    </CardContent>
-                  ) : (
-                    <>
-                      <CardHeader className="flex flex-row items-start justify-between space-y-0">
-                        <CardTitle className="text-lg font-bold">
-                          {highlightText(section.title, searchQuery)}
-                        </CardTitle>
-                        {isAdmin && (
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => startEditing(section)}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteMutation.mutate(section.id)}
-                              disabled={deleteMutation.isPending}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        )}
-                      </CardHeader>
-                      <CardContent>
-                        <div className="whitespace-pre-wrap text-muted-foreground">
-                          {highlightText(section.content, searchQuery)}
-                        </div>
-                      </CardContent>
-                    </>
-                  )}
-                </Card>
-              ))
+              filteredSections.map((section) => {
+                const favoritePos = getFavoritePosition(section.id);
+                const isSectionFavorite = isFavorite(section.id);
+                const nonFavoritedSections = sections.filter(s => !favoriteSectionIds.includes(s.id));
+                const adminIndex = nonFavoritedSections.findIndex(s => s.id === section.id);
+
+                return (
+                  <div key={section.id} id={`section-${section.id}`}>
+                    <GuideSectionCard
+                      section={section}
+                      isAdmin={isAdmin}
+                      isFavorite={isSectionFavorite}
+                      favorite={getFavorite(section.id)}
+                      canAddMoreFavorites={canAddMore}
+                      isEditing={editingId === section.id}
+                      editTitle={editTitle}
+                      editContent={editContent}
+                      searchQuery={searchQuery}
+                      onStartEdit={() => startEditing(section)}
+                      onCancelEdit={cancelEditing}
+                      onSaveEdit={saveEdit}
+                      onSetEditTitle={setEditTitle}
+                      onSetEditContent={setEditContent}
+                      onDelete={() => deleteMutation.mutate(section.id)}
+                      onToggleFavorite={() => toggleFavorite(section.id)}
+                      onToggleShowOnDashboard={() => toggleShowOnDashboard(section.id)}
+                      onMoveFavoriteUp={() => reorderFavorites(section.id, 'up')}
+                      onMoveFavoriteDown={() => reorderFavorites(section.id, 'down')}
+                      canMoveFavoriteUp={favoritePos > 0}
+                      canMoveFavoriteDown={favoritePos >= 0 && favoritePos < favorites.length - 1}
+                      onAdminMoveUp={() => handleAdminMove(section.id, 'up')}
+                      onAdminMoveDown={() => handleAdminMove(section.id, 'down')}
+                      canAdminMoveUp={!isSectionFavorite && adminIndex > 0}
+                      canAdminMoveDown={!isSectionFavorite && adminIndex >= 0 && adminIndex < nonFavoritedSections.length - 1}
+                      isPending={updateMutation.isPending || deleteMutation.isPending}
+                    />
+                  </div>
+                );
+              })
             )}
           </div>
         </ScrollArea>

@@ -2,10 +2,17 @@ import { useState, useEffect } from "react";
 import { Clock, Zap, Play, Star, Edit, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Automation } from "@/hooks/useAutomations";
 import { useShortcuts } from "@/hooks/useShortcuts";
+import { supabase } from "@/integrations/supabase/client";
+import { ActionsTooltip } from "./ActionsTooltip";
+
+interface Device {
+  id: string;
+  name: string;
+  device_type: string | null;
+}
 
 interface AutomationListItemProps {
   automation: Automation;
@@ -41,6 +48,8 @@ export function AutomationListItem({
   onToggle,
   onExpand
 }: AutomationListItemProps) {
+  const [devices, setDevices] = useState<Device[]>([]);
+
   const { 
     isAutomationShortcut, 
     addAutomationShortcut, 
@@ -48,6 +57,18 @@ export function AutomationListItem({
     getAutomationShortcutId,
     canAddMore 
   } = useShortcuts();
+
+  // Fetch devices for tooltip
+  useEffect(() => {
+    supabase
+      .from('devices')
+      .select('id, name, device_type')
+      .then(({ data, error }) => {
+        if (!error && data) {
+          setDevices(data);
+        }
+      });
+  }, []);
 
   const toggleShortcut = async () => {
     if (isAutomationShortcut(automation.id)) {
@@ -59,6 +80,7 @@ export function AutomationListItem({
       await addAutomationShortcut(automation.id);
     }
   };
+
   return (
     <div 
       className={cn(
@@ -89,11 +111,12 @@ export function AutomationListItem({
             {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground truncate">
+        <div className="text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
           {automation.trigger_type === 'scheduled' 
             ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
-            : `${automation.actions.length} action${automation.actions.length !== 1 ? 's' : ''}`}
-        </p>
+            : <ActionsTooltip actions={automation.actions} devices={devices} />
+          }
+        </div>
       </div>
 
       {/* Controls */}
@@ -116,11 +139,6 @@ export function AutomationListItem({
         )}
         {isAdmin && (
           <>
-            <Switch
-              checked={automation.enabled}
-              onCheckedChange={(checked) => onToggle(automation.id, checked)}
-              className="scale-90"
-            />
             <Button 
               variant="ghost" 
               size="icon"

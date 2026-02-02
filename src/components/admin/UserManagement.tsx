@@ -13,14 +13,13 @@ import {
   Shield, 
   ShieldOff, 
   Loader2,
-  Users,
   Clock,
   CalendarIcon,
-  X,
   Key,
   Trash2,
   Pencil,
-  RefreshCw
+  RefreshCw,
+  User
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateUserDialog } from "./CreateUserDialog";
@@ -327,13 +326,15 @@ export function UserManagement() {
                                 ? `${user.first_name} ${user.last_name}` 
                                 : user.email}
                             </p>
-                            <Badge className="bg-device-security/10 text-device-security border-device-security/20">
-                              Active
-                            </Badge>
-                            {isAdmin && (
+                            {isAdmin ? (
                               <Badge className="bg-primary/10 text-primary border-primary/20">
                                 <Shield className="h-3 w-3 mr-1" />
                                 Admin
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">
+                                <User className="h-3 w-3 mr-1" />
+                                Guest
                               </Badge>
                             )}
                           </div>
@@ -501,10 +502,15 @@ export function UserManagement() {
                                 "Revoked"
                               )}
                             </Badge>
-                            {isAdmin && (
+                            {isAdmin ? (
                               <Badge className="bg-primary/10 text-primary border-primary/20">
                                 <Shield className="h-3 w-3 mr-1" />
                                 Admin
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">
+                                <User className="h-3 w-3 mr-1" />
+                                Guest
                               </Badge>
                             )}
                           </div>

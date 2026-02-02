@@ -7,7 +7,6 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Devices from "./pages/Devices";
 import Automations from "./pages/Automations";
-import Schedule from "./pages/Schedule";
 import Settings from "./pages/Settings";
 import Guide from "./pages/Guide";
 import Transit from "./pages/Transit";
@@ -26,7 +25,6 @@ const App = () => (
           <Route path="/auth" element={<Auth />} />
           <Route path="/devices" element={<Devices />} />
           <Route path="/automations" element={<Automations />} />
-          <Route path="/schedule" element={<Schedule />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/guide" element={<Guide />} />
           <Route path="/transit" element={<Transit />} />

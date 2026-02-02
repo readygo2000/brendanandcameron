@@ -124,11 +124,11 @@ export function GuideSectionCard({
 
   return (
     <Card className={cn(!isAdmin && isFavorite && "ring-2 ring-primary/50")}>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-        <div className="flex items-start gap-2">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-1 pt-2.5 px-3">
+        <div className="flex items-start gap-1.5">
           {/* Favorite reorder controls - only for non-admin users */}
           {!isAdmin && isFavorite && (
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col shrink-0">
               <Button
                 variant="ghost"
                 size="icon"
@@ -150,7 +150,7 @@ export function GuideSectionCard({
             </div>
           )}
           
-          <CardTitle className="text-lg font-bold">
+          <CardTitle className="text-base font-bold">
             {highlightText(section.title, searchQuery)}
           </CardTitle>
         </div>
@@ -219,14 +219,14 @@ export function GuideSectionCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        <div className="whitespace-pre-wrap text-muted-foreground">
+      <CardContent className="space-y-2 px-3 pb-3 pt-0">
+        <div className="whitespace-pre-wrap text-sm text-muted-foreground">
           {highlightText(section.content, searchQuery)}
         </div>
 
         {/* Show on dashboard toggle - only visible when favorited and not admin */}
         {!isAdmin && isFavorite && favorite && (
-          <div className="flex items-center gap-2 pt-2 border-t">
+          <div className="flex items-center gap-2 pt-1.5 border-t">
             <Switch
               id={`dashboard-${section.id}`}
               checked={favorite.show_on_dashboard}
@@ -234,9 +234,9 @@ export function GuideSectionCard({
             />
             <Label 
               htmlFor={`dashboard-${section.id}`}
-              className="text-sm text-muted-foreground flex items-center gap-1 cursor-pointer"
+              className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer"
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
+              <LayoutDashboard className="h-3 w-3" />
               Show on Dashboard
             </Label>
           </div>

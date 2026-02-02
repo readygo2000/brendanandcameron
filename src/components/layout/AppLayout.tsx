@@ -198,10 +198,10 @@ export function AppLayout({ children }: AppLayoutProps) {
         <main className={cn(
           "min-h-screen transition-all duration-300",
           !isMobile && (isCollapsed ? "ml-[72px]" : "ml-64"),
-          isMobile && "pb-24"
+          isMobile && "pb-20"
         )}>
-          <div className="container mx-auto max-w-6xl px-4 py-6 sm:px-6">
-            <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-4 sm:p-6 page-enter">
+          <div className="container mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
+            <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-3 sm:p-5 page-enter">
               {children}
             </div>
           </div>

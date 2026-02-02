@@ -77,29 +77,23 @@ export function GuideFavorites({
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
     >
-      <div className="space-y-3">
+      <div className="space-y-2">
         {favoritedSections.map((section) => (
           <div
             key={section.id}
-            className="p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+            className="p-2.5 rounded-md border bg-card hover:bg-accent/50 transition-colors cursor-pointer"
+            onClick={() => handleNavigateToSection(section.id)}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex-1 min-w-0">
-                <h4 className="font-semibold text-sm text-foreground mb-1">
+                <h4 className="font-semibold text-sm text-foreground truncate">
                   {section.title}
                 </h4>
-                <p className="text-xs text-muted-foreground line-clamp-3 whitespace-pre-wrap">
+                <p className="text-xs text-muted-foreground line-clamp-2 whitespace-pre-wrap">
                   {getPreviewText(section.content)}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0 text-primary hover:text-primary/80"
-                onClick={() => handleNavigateToSection(section.id)}
-              >
-                <ArrowRight className="h-4 w-4" />
-              </Button>
+              <ArrowRight className="h-4 w-4 text-primary shrink-0" />
             </div>
           </div>
         ))}

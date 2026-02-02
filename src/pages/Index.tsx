@@ -278,22 +278,21 @@ const Index = () => {
 
   return (
     <AppLayout>
-      <div className="space-y-6 animate-slide-up">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground">
-              Welcome back{firstName ? `, ${firstName}` : ''}! Here's your home at a glance.
-            </p>
+      <div className="space-y-3 sm:space-y-4 animate-slide-up">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
+              {firstName ? `Welcome, ${firstName}` : 'Dashboard'}
+            </h1>
           </div>
           <Button
             variant={isReorderMode ? "default" : "outline"}
             size="sm"
             onClick={() => setIsReorderMode(!isReorderMode)}
-            className="shrink-0"
+            className="shrink-0 h-8 px-2 sm:px-3"
           >
-            <Settings2 className="h-4 w-4 mr-2" />
-            {isReorderMode ? "Done" : "Reorder"}
+            <Settings2 className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">{isReorderMode ? "Done" : "Reorder"}</span>
           </Button>
         </div>
 

@@ -60,15 +60,15 @@ export function FavoriteDevices({
       canMoveDown={canMoveDown}
     >
       {loading ? (
-        <div className="flex justify-center py-8">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="flex justify-center py-4">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
       ) : favoriteDevices.length === 0 ? (
-        <p className="text-muted-foreground text-center py-4">
-          No favorite devices yet. Go to Devices to add favorites.
+        <p className="text-muted-foreground text-center text-sm py-3">
+          No favorites yet. Go to Devices to add some.
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {favoriteDevices.map((device) => (
             <DeviceListItem
               key={device.id}

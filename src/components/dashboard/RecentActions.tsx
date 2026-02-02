@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { Clock, Power, PowerOff, Sun, RefreshCw, History } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DeviceActionLog, useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
+import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
+import { DashboardSection } from "./DashboardSection";
 
 interface RecentActionsProps {
   onRepeatAction?: (deviceId: string, actionType: string) => void;
+  showReorderControls?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 const getActionIcon = (actionType: string) => {
@@ -51,58 +56,46 @@ const formatTimeAgo = (dateString: string): string => {
   return `${diffDays}d ago`;
 };
 
-export function RecentActions({ onRepeatAction }: RecentActionsProps) {
+export function RecentActions({ 
+  onRepeatAction,
+  showReorderControls,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
+}: RecentActionsProps) {
   const { recentActions, loading } = useDeviceActionLogs();
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
   // Show only the last 3 actions on the dashboard
   const displayedActions = recentActions.slice(0, 3);
 
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Clock className="h-5 w-5 text-primary" />
-            Recent Actions
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+  return (
+    <>
+      <DashboardSection
+        title="Recent Actions"
+        icon={Clock}
+        action={{
+          label: "View All",
+          onClick: () => setHistoryDialogOpen(true),
+        }}
+        showDragHandle={showReorderControls}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+        canMoveUp={canMoveUp}
+        canMoveDown={canMoveDown}
+      >
+        {loading ? (
           <div className="flex items-center justify-center py-8">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <>
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Clock className="h-5 w-5 text-primary" />
-              Recent Actions
-            </CardTitle>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setHistoryDialogOpen(true)}
-              className="text-primary hover:text-primary/80"
-            >
-              <History className="h-4 w-4 mr-1" />
-              View All
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {displayedActions.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              No recent actions yet. Control a device to see it here.
-            </p>
-          ) : (
-            displayedActions.map((action) => {
+        ) : displayedActions.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">
+            No recent actions yet. Control a device to see it here.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {displayedActions.map((action) => {
               const ActionIcon = getActionIcon(action.action_type);
               return (
                 <div 
@@ -135,10 +128,10 @@ export function RecentActions({ onRepeatAction }: RecentActionsProps) {
                   )}
                 </div>
               );
-            })
-          )}
-        </CardContent>
-      </Card>
+            })}
+          </div>
+        )}
+      </DashboardSection>
 
       <ActionHistoryDialog
         open={historyDialogOpen}

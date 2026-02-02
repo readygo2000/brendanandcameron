@@ -1,18 +1,21 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RecentActions } from "@/components/dashboard/RecentActions";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { UpcomingAutomations } from "@/components/dashboard/UpcomingAutomations";
-import { DeviceListItem } from "@/components/devices/DeviceListItem";
+import { FavoriteDevices } from "@/components/dashboard/FavoriteDevices";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useAutomations } from "@/hooks/useAutomations";
 import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
+import { useUserSettings, DashboardSection } from "@/hooks/useUserSettings";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
+import { Button } from "@/components/ui/button";
+import { Settings2 } from "lucide-react";
 
 interface Device {
   id: string;
@@ -31,6 +34,7 @@ const Index = () => {
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [firstName, setFirstName] = useState<string | null>(null);
+  const [isReorderMode, setIsReorderMode] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
@@ -42,6 +46,10 @@ const Index = () => {
     favoriteDeviceIds,
     loading: favoritesLoading 
   } = useDeviceFavorites(session?.user?.id);
+  const { 
+    settings, 
+    updateDashboardSectionOrder 
+  } = useUserSettings(session?.user?.id);
   
   // Get manual automations for quick actions
   const manualAutomations = automations.filter(a => a.trigger_type === 'manual');
@@ -149,6 +157,87 @@ const Index = () => {
     }
   };
 
+  const moveSection = async (sectionKey: DashboardSection, direction: 'up' | 'down') => {
+    const currentOrder = settings.dashboard_section_order;
+    const index = currentOrder.indexOf(sectionKey);
+    if (index === -1) return;
+
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= currentOrder.length) return;
+
+    const newOrder = [...currentOrder];
+    [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
+    
+    await updateDashboardSectionOrder(newOrder);
+  };
+
+  const renderSection = (sectionKey: DashboardSection, index: number) => {
+    const order = settings.dashboard_section_order;
+    const canMoveUp = index > 0;
+    const canMoveDown = index < order.length - 1;
+
+    switch (sectionKey) {
+      case 'favorites':
+        return (
+          <FavoriteDevices
+            key={sectionKey}
+            devices={devices}
+            favoriteDeviceIds={favoriteDeviceIds}
+            isFavorite={isFavorite}
+            canAddMore={canAddMore}
+            toggleFavorite={toggleFavorite}
+            onAction={handleWebhookAction}
+            loading={favoritesLoading}
+            showReorderControls={isReorderMode}
+            onMoveUp={() => moveSection(sectionKey, 'up')}
+            onMoveDown={() => moveSection(sectionKey, 'down')}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+          />
+        );
+      case 'quick_actions':
+        return (
+          <QuickActions 
+            key={sectionKey}
+            devices={devices}
+            onTriggerAction={handleWebhookAction}
+            manualAutomations={manualAutomations}
+            showReorderControls={isReorderMode}
+            onMoveUp={() => moveSection(sectionKey, 'up')}
+            onMoveDown={() => moveSection(sectionKey, 'down')}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+          />
+        );
+      case 'recent_actions':
+        return (
+          <RecentActions 
+            key={sectionKey}
+            onRepeatAction={handleRepeatAction}
+            showReorderControls={isReorderMode}
+            onMoveUp={() => moveSection(sectionKey, 'up')}
+            onMoveDown={() => moveSection(sectionKey, 'down')}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+          />
+        );
+      case 'upcoming_automations':
+        return (
+          <UpcomingAutomations 
+            key={sectionKey}
+            automations={automations}
+            showReorderControls={isReorderMode}
+            onMoveUp={() => moveSection(sectionKey, 'up')}
+            onMoveDown={() => moveSection(sectionKey, 'down')}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -168,70 +257,32 @@ const Index = () => {
     return <PendingApproval email={session.user.email || ""} />;
   }
 
-  // Filter devices to show only favorited ones
-  const favoriteDevices = devices.filter(device => favoriteDeviceIds.has(device.id));
-
   return (
     <AppLayout>
-      <div className="space-y-8 animate-slide-up">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Welcome back{firstName ? `, ${firstName}` : ''}! Here's your home at a glance.
-          </p>
+      <div className="space-y-6 animate-slide-up">
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+            <p className="text-muted-foreground">
+              Welcome back{firstName ? `, ${firstName}` : ''}! Here's your home at a glance.
+            </p>
+          </div>
+          <Button
+            variant={isReorderMode ? "default" : "outline"}
+            size="sm"
+            onClick={() => setIsReorderMode(!isReorderMode)}
+            className="shrink-0"
+          >
+            <Settings2 className="h-4 w-4 mr-2" />
+            {isReorderMode ? "Done" : "Reorder"}
+          </Button>
         </div>
 
-        {/* Quick Actions */}
-        <section>
-          <QuickActions 
-            devices={devices}
-            onTriggerAction={handleWebhookAction}
-            manualAutomations={manualAutomations}
-          />
-        </section>
-
-        {/* Recent Actions */}
-        <section>
-          <RecentActions onRepeatAction={handleRepeatAction} />
-        </section>
-
-        {/* Upcoming Automations */}
-        <UpcomingAutomations automations={automations} />
-
-        {/* Favorite Devices */}
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">My Devices</h2>
-            <button 
-              onClick={() => navigate("/devices")}
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Manage favorites
-            </button>
-          </div>
-          {favoritesLoading ? (
-            <div className="flex justify-center py-8">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            </div>
-          ) : favoriteDevices.length === 0 ? (
-            <p className="text-muted-foreground text-center py-8">
-              No favorite devices yet. Go to Devices to add favorites.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {favoriteDevices.map((device) => (
-                <DeviceListItem 
-                  key={device.id} 
-                  device={device}
-                  isFavorite={isFavorite(device.id)}
-                  canFavorite={canAddMore()}
-                  onToggleFavorite={toggleFavorite}
-                  onAction={handleWebhookAction}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        {settings.dashboard_section_order.map((sectionKey, index) => (
+          <section key={sectionKey}>
+            {renderSection(sectionKey, index)}
+          </section>
+        ))}
       </div>
     </AppLayout>
   );

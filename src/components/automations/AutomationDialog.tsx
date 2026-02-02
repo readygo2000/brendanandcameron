@@ -6,10 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Plus, Trash2, AlertCircle } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Automation, AutomationAction, TriggerType } from "@/hooks/useAutomations";
-import { useQuickActions } from "@/hooks/useQuickActions";
 
 interface Device {
   id: string;
@@ -75,10 +74,8 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
   const [scheduleTime, setScheduleTime] = useState("20:00");
   const [scheduleDays, setScheduleDays] = useState<number[]>([]);
   const [actions, setActions] = useState<AutomationAction[]>([]);
-  const [isSystemQuickAction, setIsSystemQuickAction] = useState(false);
+  const [defaultForNewUsers, setDefaultForNewUsers] = useState(false);
   const [devices, setDevices] = useState<Device[]>([]);
-
-  const { canAddSystemQuickAction, getSystemQuickActionCount, MAX_SYSTEM_QUICK_ACTIONS } = useQuickActions();
 
   useEffect(() => {
     if (open) {
@@ -89,7 +86,7 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
         setScheduleTime(automation.schedule_time);
         setScheduleDays(automation.schedule_days);
         setActions(automation.actions);
-        setIsSystemQuickAction(automation.is_system_quick_action);
+        setDefaultForNewUsers(automation.default_for_new_users);
       } else {
         resetForm();
       }
@@ -102,7 +99,7 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
     setScheduleTime("20:00");
     setScheduleDays([]);
     setActions([]);
-    setIsSystemQuickAction(false);
+    setDefaultForNewUsers(false);
   };
 
   const fetchDevices = async () => {
@@ -146,13 +143,6 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
 
   const getDeviceById = (deviceId: string) => devices.find(d => d.id === deviceId);
 
-  // Check if system quick action can be enabled
-  const canEnableSystemQuickAction = () => {
-    // If editing and already is system quick action, allow keeping it
-    if (automation?.is_system_quick_action) return true;
-    return canAddSystemQuickAction();
-  };
-
   const handleSave = () => {
     if (!name.trim() || actions.length === 0) {
       return;
@@ -174,7 +164,7 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
       schedule_time: scheduleTime,
       schedule_days: triggerType === 'scheduled' ? scheduleDays : [],
       actions: validActions,
-      is_system_quick_action: triggerType === 'manual' ? isSystemQuickAction : false,
+      default_for_new_users: triggerType === 'manual' ? defaultForNewUsers : false,
     });
 
     onOpenChange(false);
@@ -262,35 +252,27 @@ export function AutomationDialog({ open, onOpenChange, onSave, automation }: Aut
             </>
           )}
 
-          {/* Manual Options - Quick Action Settings */}
+          {/* Manual Options - Shortcut Settings */}
           {triggerType === 'manual' && (
             <div className="space-y-3 p-4 rounded-lg bg-muted/50 border">
-              <Label>Quick Action Settings</Label>
+              <Label>Shortcut Settings</Label>
               <p className="text-sm text-muted-foreground">
-                Quick actions appear on the dashboard for easy one-tap control.
+                Users can add manual automations to their shortcuts for quick one-tap control.
               </p>
               
               <div className="space-y-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox
-                    checked={isSystemQuickAction}
-                    onCheckedChange={(checked) => setIsSystemQuickAction(checked === true)}
-                    disabled={!canEnableSystemQuickAction() && !isSystemQuickAction}
+                    checked={defaultForNewUsers}
+                    onCheckedChange={(checked) => setDefaultForNewUsers(checked === true)}
                   />
-                  <span className="text-sm">Make this a system-level quick action (visible to all users)</span>
+                  <span className="text-sm">Add to shortcuts by default for new and reactivated users</span>
                 </label>
                 
-                {!canEnableSystemQuickAction() && !isSystemQuickAction && (
-                  <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-500">
-                    <AlertCircle className="h-4 w-4" />
-                    <span>Maximum of {MAX_SYSTEM_QUICK_ACTIONS} system quick actions reached</span>
-                  </div>
-                )}
-                
                 <p className="text-xs text-muted-foreground">
-                  {isSystemQuickAction 
-                    ? "This automation will appear as a quick action for all users."
-                    : "Users can individually add this to their personal quick actions (up to 8 each)."}
+                  {defaultForNewUsers 
+                    ? "This automation will automatically appear in shortcuts for new and reactivated users."
+                    : "Users can manually add this automation to their personal shortcuts."}
                 </p>
               </div>
             </div>

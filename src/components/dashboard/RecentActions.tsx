@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Clock, Power, PowerOff, Sun, RefreshCw, History } from "lucide-react";
+import { Clock, Power, PowerOff, Sun, RefreshCw, History, Star, StarOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
+import { useShortcuts } from "@/hooks/useShortcuts";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
 import { DashboardSection } from "./DashboardSection";
 
@@ -65,10 +66,28 @@ export function RecentActions({
   canMoveDown,
 }: RecentActionsProps) {
   const { recentActions, loading } = useDeviceActionLogs();
+  const { 
+    isDeviceActionShortcut, 
+    addDeviceActionShortcut, 
+    removeShortcut, 
+    getShortcutId,
+    canAddMore 
+  } = useShortcuts();
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
   // Show only the last 3 actions on the dashboard
   const displayedActions = recentActions.slice(0, 3);
+
+  const toggleShortcut = async (deviceId: string, actionType: string) => {
+    if (isDeviceActionShortcut(deviceId, actionType)) {
+      const shortcutId = getShortcutId(deviceId, actionType);
+      if (shortcutId) {
+        await removeShortcut(shortcutId);
+      }
+    } else {
+      await addDeviceActionShortcut(deviceId, actionType);
+    }
+  };
 
   return (
     <>
@@ -115,17 +134,33 @@ export function RecentActions({
                       </p>
                     </div>
                   </div>
-                  {onRepeatAction && action.device && (
+                  <div className="flex items-center gap-1">
                     <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onRepeatAction(action.device_id, action.action_type)}
-                      className="text-xs"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => toggleShortcut(action.device_id, action.action_type)}
+                      disabled={!isDeviceActionShortcut(action.device_id, action.action_type) && !canAddMore()}
+                      title={isDeviceActionShortcut(action.device_id, action.action_type) ? "Remove from shortcuts" : "Add to shortcuts"}
                     >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      Repeat
+                      {isDeviceActionShortcut(action.device_id, action.action_type) ? (
+                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                      ) : (
+                        <Star className="h-4 w-4" />
+                      )}
                     </Button>
-                  )}
+                    {onRepeatAction && action.device && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onRepeatAction(action.device_id, action.action_type)}
+                        className="text-xs"
+                      >
+                        <RefreshCw className="h-3 w-3 mr-1" />
+                        Repeat
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             })}

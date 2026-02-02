@@ -43,9 +43,9 @@ export type Database = {
           actions: Json
           created_at: string
           created_by: string
+          default_for_new_users: boolean
           enabled: boolean
           id: string
-          is_system_quick_action: boolean
           name: string
           schedule_days: number[]
           schedule_time: string
@@ -56,9 +56,9 @@ export type Database = {
           actions?: Json
           created_at?: string
           created_by: string
+          default_for_new_users?: boolean
           enabled?: boolean
           id?: string
-          is_system_quick_action?: boolean
           name: string
           schedule_days?: number[]
           schedule_time: string
@@ -69,9 +69,9 @@ export type Database = {
           actions?: Json
           created_at?: string
           created_by?: string
+          default_for_new_users?: boolean
           enabled?: boolean
           id?: string
-          is_system_quick_action?: boolean
           name?: string
           schedule_days?: number[]
           schedule_time?: string
@@ -331,38 +331,6 @@ export type Database = {
           },
         ]
       }
-      user_quick_actions: {
-        Row: {
-          automation_id: string
-          created_at: string
-          id: string
-          sort_order: number
-          user_id: string
-        }
-        Insert: {
-          automation_id: string
-          created_at?: string
-          id?: string
-          sort_order?: number
-          user_id: string
-        }
-        Update: {
-          automation_id?: string
-          created_at?: string
-          id?: string
-          sort_order?: number
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_quick_actions_automation_id_fkey"
-            columns: ["automation_id"]
-            isOneToOne: false
-            referencedRelation: "automations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       user_roles: {
         Row: {
           created_at: string
@@ -411,6 +379,54 @@ export type Database = {
         }
         Relationships: []
       }
+      user_shortcuts: {
+        Row: {
+          action_type: string | null
+          automation_id: string | null
+          created_at: string
+          device_id: string | null
+          id: string
+          shortcut_type: string
+          sort_order: number
+          user_id: string
+        }
+        Insert: {
+          action_type?: string | null
+          automation_id?: string | null
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          shortcut_type: string
+          sort_order?: number
+          user_id: string
+        }
+        Update: {
+          action_type?: string | null
+          automation_id?: string | null
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          shortcut_type?: string
+          sort_order?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_shortcuts_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_shortcuts_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -435,6 +451,10 @@ export type Database = {
       is_access_valid: { Args: { _user_id: string }; Returns: boolean }
       is_user_approved: { Args: { _user_id: string }; Returns: boolean }
       lookup_pin: { Args: { _pin: string }; Returns: Json }
+      push_default_shortcuts_to_user: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       push_device_favorites_to_user: {
         Args: { _is_admin: boolean; _user_id: string }
         Returns: undefined

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RecentActions } from "@/components/dashboard/RecentActions";
-import { QuickActions } from "@/components/dashboard/QuickActions";
+import { Shortcuts } from "@/components/dashboard/Shortcuts";
 import { UpcomingAutomations } from "@/components/dashboard/UpcomingAutomations";
 import { FavoriteDevices } from "@/components/dashboard/FavoriteDevices";
 import { useToast } from "@/hooks/use-toast";
@@ -197,7 +197,7 @@ const Index = () => {
         );
       case 'quick_actions':
         return (
-          <QuickActions 
+          <Shortcuts 
             key={sectionKey}
             devices={devices}
             onTriggerAction={handleWebhookAction}

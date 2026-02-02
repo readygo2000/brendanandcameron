@@ -335,22 +335,21 @@ export function EditDeviceDialog({ open, onOpenChange, device, onDeviceUpdated }
               </Popover>
             </div>
 
-            {/* Dashboard Visibility */}
+            {/* Push to New Users */}
             <div className="space-y-2">
-              <Label>Dashboard Visibility</Label>
+              <Label>Push to New Users</Label>
               <Select value={dashboardVisibility} onValueChange={setDashboardVisibility}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select visibility..." />
+                  <SelectValue placeholder="Select option..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Hidden (Not on Dashboard)</SelectItem>
-                  <SelectItem value="owner">Owner Only (Admins)</SelectItem>
-                  <SelectItem value="guests">Guests Only</SelectItem>
-                  <SelectItem value="all">All Users</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="push_guests">Push to Future Guests</SelectItem>
+                  <SelectItem value="push_admins">Push to New Admins</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Control who can see this device on the Dashboard
+                Automatically add this device to favorites for new users of the selected type
               </p>
             </div>
 

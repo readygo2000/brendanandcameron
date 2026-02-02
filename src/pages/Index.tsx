@@ -5,7 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { RecentActions } from "@/components/dashboard/RecentActions";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { UpcomingAutomations } from "@/components/dashboard/UpcomingAutomations";
-import { WebhookDeviceCard } from "@/components/devices/WebhookDeviceCard";
+import { DeviceListItem } from "@/components/devices/DeviceListItem";
 import { useToast } from "@/hooks/use-toast";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useAutomations } from "@/hooks/useAutomations";
@@ -218,9 +218,9 @@ const Index = () => {
               No favorite devices yet. Go to Devices to add favorites.
             </p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
               {favoriteDevices.map((device) => (
-                <WebhookDeviceCard 
+                <DeviceListItem 
                   key={device.id} 
                   device={device}
                   isFavorite={isFavorite(device.id)}

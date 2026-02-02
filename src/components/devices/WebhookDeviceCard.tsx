@@ -314,9 +314,6 @@ export function WebhookDeviceCard({
           </div>
           
           <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="text-[10px]">
-              {device.platform}
-            </Badge>
             {onToggleFavorite && (
               <Button
                 variant="ghost"

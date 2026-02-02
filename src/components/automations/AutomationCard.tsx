@@ -176,7 +176,7 @@ export function AutomationCard({
                   title={isAutomationShortcut(automation.id) ? "Remove from shortcuts" : "Add to shortcuts"}
                 >
                   {isAutomationShortcut(automation.id) ? (
-                    <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                    <Star className="h-4 w-4 text-primary fill-primary" />
                   ) : (
                     <Star className="h-4 w-4 text-muted-foreground" />
                   )}

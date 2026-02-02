@@ -143,8 +143,8 @@ export function RecentActions({
                       disabled={!isDeviceActionShortcut(action.device_id, action.action_type) && !canAddMore()}
                       title={isDeviceActionShortcut(action.device_id, action.action_type) ? "Remove from shortcuts" : "Add to shortcuts"}
                     >
-                      {isDeviceActionShortcut(action.device_id, action.action_type) ? (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                    {isDeviceActionShortcut(action.device_id, action.action_type) ? (
+                        <Star className="h-4 w-4 text-secondary fill-secondary" />
                       ) : (
                         <Star className="h-4 w-4" />
                       )}

@@ -131,7 +131,7 @@ export function AutomationListItem({
             disabled={!isAutomationShortcut(automation.id) && !canAddMore()}
           >
             {isAutomationShortcut(automation.id) ? (
-              <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
+              <Star className="h-3 w-3 text-primary fill-primary" />
             ) : (
               <Star className="h-3 w-3 text-muted-foreground" />
             )}

@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Zap, Play, X, Loader2 } from "lucide-react";
+import { Zap, Power, Play, X, Loader2, Layers } from "lucide-react";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { Automation } from "@/hooks/useAutomations";
 import { useToast } from "@/hooks/use-toast";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
 import { DashboardSection } from "./DashboardSection";
 import { ActionsTooltip } from "@/components/automations/ActionsTooltip";
-
+import { cn } from "@/lib/utils";
 interface Device {
   id: string;
   name: string;
@@ -161,16 +161,21 @@ export function Shortcuts({
               <div key={shortcut.id} className="relative group">
                 <Button
                   variant="outline"
-                  className="w-full h-auto py-3 px-4 flex flex-col items-start gap-1"
+                  className={cn(
+                    "w-full h-auto py-3 px-4 flex flex-col items-start gap-1",
+                    "border-l-4 border-l-primary bg-primary/5 hover:bg-primary/10"
+                  )}
                   onClick={() => runAutomationShortcut(shortcut.automation!, shortcut.id)}
                   disabled={isRunning}
                 >
                   <div className="flex items-center gap-2 w-full">
-                    {isRunning ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="h-4 w-4" />
-                    )}
+                    <div className="flex h-6 w-6 items-center justify-center rounded bg-primary/20">
+                      {isRunning ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                      ) : (
+                        <Layers className="h-3.5 w-3.5 text-primary" />
+                      )}
+                    </div>
                     <span className="font-medium truncate flex-1 text-left">
                       {shortcut.automation.name}
                     </span>
@@ -209,7 +214,10 @@ export function Shortcuts({
               <div key={shortcut.id} className="relative group">
                 <Button
                   variant="outline"
-                  className="w-full h-auto py-3 px-4 flex flex-col items-start gap-1"
+                  className={cn(
+                    "w-full h-auto py-3 px-4 flex flex-col items-start gap-1",
+                    "border-l-4 border-l-secondary bg-secondary/5 hover:bg-secondary/10"
+                  )}
                   onClick={() => runDeviceActionShortcut(
                     shortcut.id,
                     shortcut.device_id!,
@@ -219,11 +227,13 @@ export function Shortcuts({
                   disabled={isRunning}
                 >
                   <div className="flex items-center gap-2 w-full">
-                    {isRunning ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="h-4 w-4" />
-                    )}
+                    <div className="flex h-6 w-6 items-center justify-center rounded bg-secondary/20">
+                      {isRunning ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" />
+                      ) : (
+                        <Power className="h-3.5 w-3.5 text-secondary" />
+                      )}
+                    </div>
                     <span className="font-medium truncate flex-1 text-left">
                       {shortcut.device.name}
                     </span>

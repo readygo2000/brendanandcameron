@@ -131,17 +131,17 @@ export function DeviceSummary() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Overall Status */}
       <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-              <Wifi className="h-5 w-5 text-primary-foreground" />
+        <CardContent className="flex items-center justify-between p-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
+              <Wifi className="h-4 w-4 text-primary-foreground" />
             </div>
             <div>
-              <p className="font-semibold text-foreground">{totalDevices} Device{totalDevices !== 1 ? 's' : ''}</p>
-              <p className="text-sm text-muted-foreground">Configured in your home</p>
+              <p className="font-semibold text-sm text-foreground">{totalDevices} Device{totalDevices !== 1 ? 's' : ''}</p>
+              <p className="text-xs text-muted-foreground">Configured</p>
             </div>
           </div>
         </CardContent>
@@ -149,18 +149,18 @@ export function DeviceSummary() {
 
       {/* Category Summaries */}
       {groupedSummaries.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {groupedSummaries.map((summary) => (
             <Card key={summary.category} className="border-2 border-transparent hover:border-border transition-colors">
-              <CardContent className="p-4 text-center">
+              <CardContent className="p-2.5 text-center">
                 <div className={cn(
-                  "mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl",
+                  "mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg",
                   summary.bgClass + "/10"
                 )}>
-                  <summary.icon className={cn("h-5 w-5", summary.colorClass)} />
+                  <summary.icon className={cn("h-4 w-4", summary.colorClass)} />
                 </div>
-                <p className="font-semibold text-foreground">{summary.total}</p>
-                <p className="text-xs text-muted-foreground">{summary.label}</p>
+                <p className="font-semibold text-sm text-foreground">{summary.total}</p>
+                <p className="text-[10px] text-muted-foreground">{summary.label}</p>
               </CardContent>
             </Card>
           ))}

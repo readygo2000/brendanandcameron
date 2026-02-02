@@ -10,7 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Search, Plus, Save, X, BookOpen } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { GuideSectionCard } from "@/components/guide/GuideSectionCard";
 import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 
@@ -229,19 +228,16 @@ export default function Guide() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-black uppercase tracking-tight text-foreground">
-              Guest Guide
-            </h1>
-            <p className="text-muted-foreground">Everything you need to know about your stay</p>
-          </div>
+      <div className="space-y-3">
+        {/* Header + Search */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
+            Guest Guide
+          </h1>
           
           {isAdmin && (
-            <Button onClick={() => setIsAdding(true)} disabled={isAdding}>
-              <Plus className="h-4 w-4 mr-2" />
+            <Button size="sm" onClick={() => setIsAdding(true)} disabled={isAdding} className="h-8">
+              <Plus className="h-4 w-4 mr-1" />
               Add Section
             </Button>
           )}
@@ -251,10 +247,10 @@ export default function Guide() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search the guide..."
+            placeholder="Search..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-9 h-9"
           />
         </div>
 
@@ -292,70 +288,68 @@ export default function Guide() {
         )}
 
         {/* Guide Sections */}
-        <ScrollArea className="h-[calc(100vh-320px)]">
-          <div className="space-y-4 pr-4">
-            {filteredSections.length === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                  <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-                  {searchQuery ? (
-                    <>
-                      <h3 className="font-bold text-lg">No results found</h3>
-                      <p className="text-muted-foreground">Try a different search term</p>
-                    </>
-                  ) : (
-                    <>
-                      <h3 className="font-bold text-lg">No guide sections yet</h3>
-                      <p className="text-muted-foreground">
-                        {isAdmin ? "Add your first section to get started" : "Check back later for helpful information"}
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            ) : (
-              filteredSections.map((section) => {
-                const favoritePos = getFavoritePosition(section.id);
-                const isSectionFavorite = isFavorite(section.id);
-                const nonFavoritedSections = sections.filter(s => !favoriteSectionIds.includes(s.id));
-                const adminIndex = nonFavoritedSections.findIndex(s => s.id === section.id);
+        <div className="space-y-3">
+          {filteredSections.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+                <BookOpen className="h-10 w-10 text-muted-foreground mb-3" />
+                {searchQuery ? (
+                  <>
+                    <h3 className="font-bold">No results found</h3>
+                    <p className="text-sm text-muted-foreground">Try a different search term</p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="font-bold">No guide sections yet</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {isAdmin ? "Add your first section" : "Check back later"}
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            filteredSections.map((section) => {
+              const favoritePos = getFavoritePosition(section.id);
+              const isSectionFavorite = isFavorite(section.id);
+              const nonFavoritedSections = sections.filter(s => !favoriteSectionIds.includes(s.id));
+              const adminIndex = nonFavoritedSections.findIndex(s => s.id === section.id);
 
-                return (
-                  <div key={section.id} id={`section-${section.id}`}>
-                    <GuideSectionCard
-                      section={section}
-                      isAdmin={isAdmin}
-                      isFavorite={isSectionFavorite}
-                      favorite={getFavorite(section.id)}
-                      canAddMoreFavorites={canAddMore}
-                      isEditing={editingId === section.id}
-                      editTitle={editTitle}
-                      editContent={editContent}
-                      searchQuery={searchQuery}
-                      onStartEdit={() => startEditing(section)}
-                      onCancelEdit={cancelEditing}
-                      onSaveEdit={saveEdit}
-                      onSetEditTitle={setEditTitle}
-                      onSetEditContent={setEditContent}
-                      onDelete={() => deleteMutation.mutate(section.id)}
-                      onToggleFavorite={() => toggleFavorite(section.id)}
-                      onToggleShowOnDashboard={() => toggleShowOnDashboard(section.id)}
-                      onMoveFavoriteUp={() => reorderFavorites(section.id, 'up')}
-                      onMoveFavoriteDown={() => reorderFavorites(section.id, 'down')}
-                      canMoveFavoriteUp={favoritePos > 0}
-                      canMoveFavoriteDown={favoritePos >= 0 && favoritePos < favorites.length - 1}
-                      onAdminMoveUp={() => handleAdminMove(section.id, 'up')}
-                      onAdminMoveDown={() => handleAdminMove(section.id, 'down')}
-                      canAdminMoveUp={!isSectionFavorite && adminIndex > 0}
-                      canAdminMoveDown={!isSectionFavorite && adminIndex >= 0 && adminIndex < nonFavoritedSections.length - 1}
-                      isPending={updateMutation.isPending || deleteMutation.isPending}
-                    />
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </ScrollArea>
+              return (
+                <div key={section.id} id={`section-${section.id}`}>
+                  <GuideSectionCard
+                    section={section}
+                    isAdmin={isAdmin}
+                    isFavorite={isSectionFavorite}
+                    favorite={getFavorite(section.id)}
+                    canAddMoreFavorites={canAddMore}
+                    isEditing={editingId === section.id}
+                    editTitle={editTitle}
+                    editContent={editContent}
+                    searchQuery={searchQuery}
+                    onStartEdit={() => startEditing(section)}
+                    onCancelEdit={cancelEditing}
+                    onSaveEdit={saveEdit}
+                    onSetEditTitle={setEditTitle}
+                    onSetEditContent={setEditContent}
+                    onDelete={() => deleteMutation.mutate(section.id)}
+                    onToggleFavorite={() => toggleFavorite(section.id)}
+                    onToggleShowOnDashboard={() => toggleShowOnDashboard(section.id)}
+                    onMoveFavoriteUp={() => reorderFavorites(section.id, 'up')}
+                    onMoveFavoriteDown={() => reorderFavorites(section.id, 'down')}
+                    canMoveFavoriteUp={favoritePos > 0}
+                    canMoveFavoriteDown={favoritePos >= 0 && favoritePos < favorites.length - 1}
+                    onAdminMoveUp={() => handleAdminMove(section.id, 'up')}
+                    onAdminMoveDown={() => handleAdminMove(section.id, 'down')}
+                    canAdminMoveUp={!isSectionFavorite && adminIndex > 0}
+                    canAdminMoveDown={!isSectionFavorite && adminIndex >= 0 && adminIndex < nonFavoritedSections.length - 1}
+                    isPending={updateMutation.isPending || deleteMutation.isPending}
+                  />
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </AppLayout>
   );

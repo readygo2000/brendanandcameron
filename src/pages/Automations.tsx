@@ -112,14 +112,14 @@ export default function Automations() {
     const matchesType = !selectedType || 
       (selectedType === "scheduled" && automation.trigger_type === "scheduled") ||
       (selectedType === "manual" && automation.trigger_type === "manual") ||
-      (selectedType === "quick_action" && automation.is_system_quick_action);
+      (selectedType === "default" && automation.default_for_new_users);
     return matchesSearch && matchesType;
   });
 
   const automationTypes = [
     { value: "scheduled", label: "Scheduled" },
     { value: "manual", label: "Manual" },
-    { value: "quick_action", label: "Quick Actions" },
+    { value: "default", label: "Default Shortcuts" },
   ];
 
   if (loading || automationsLoading) {

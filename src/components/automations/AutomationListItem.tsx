@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { Clock, Zap, Play } from "lucide-react";
+import { Clock, Zap, Play, Star, Edit, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Automation } from "@/hooks/useAutomations";
-import { Edit, Trash2, Star } from "lucide-react";
+import { useShortcuts } from "@/hooks/useShortcuts";
 
 interface AutomationListItemProps {
   automation: Automation;
@@ -41,6 +41,24 @@ export function AutomationListItem({
   onToggle,
   onExpand
 }: AutomationListItemProps) {
+  const { 
+    isAutomationShortcut, 
+    addAutomationShortcut, 
+    removeShortcut, 
+    getAutomationShortcutId,
+    canAddMore 
+  } = useShortcuts();
+
+  const toggleShortcut = async () => {
+    if (isAutomationShortcut(automation.id)) {
+      const shortcutId = getAutomationShortcutId(automation.id);
+      if (shortcutId) {
+        await removeShortcut(shortcutId);
+      }
+    } else {
+      await addAutomationShortcut(automation.id);
+    }
+  };
   return (
     <div 
       className={cn(
@@ -70,7 +88,7 @@ export function AutomationListItem({
           <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
             {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
           </Badge>
-          {automation.is_system_quick_action && (
+          {automation.default_for_new_users && (
             <Star className="h-3 w-3 fill-amber-500 text-amber-500 shrink-0" />
           )}
         </div>
@@ -83,6 +101,22 @@ export function AutomationListItem({
 
       {/* Controls */}
       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        {/* Shortcut toggle for manual automations */}
+        {automation.trigger_type === 'manual' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={toggleShortcut}
+            disabled={!isAutomationShortcut(automation.id) && !canAddMore()}
+          >
+            {isAutomationShortcut(automation.id) ? (
+              <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
+            ) : (
+              <Star className="h-3 w-3 text-muted-foreground" />
+            )}
+          </Button>
+        )}
         {isAdmin && (
           <>
             <Switch

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { Automation } from "@/hooks/useAutomations";
+import { useShortcuts } from "@/hooks/useShortcuts";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Device {
@@ -73,6 +74,25 @@ export function AutomationCard({
   const [devices, setDevices] = useState<Device[]>([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
 
+  const { 
+    isAutomationShortcut, 
+    addAutomationShortcut, 
+    removeShortcut, 
+    getAutomationShortcutId,
+    canAddMore 
+  } = useShortcuts();
+
+  const toggleShortcut = async () => {
+    if (isAutomationShortcut(automation.id)) {
+      const shortcutId = getAutomationShortcutId(automation.id);
+      if (shortcutId) {
+        await removeShortcut(shortcutId);
+      }
+    } else {
+      await addAutomationShortcut(automation.id);
+    }
+  };
+
   // Fetch devices when expanded for the first time
   useEffect(() => {
     if (isOpen && devices.length === 0 && !loadingDevices) {
@@ -123,10 +143,10 @@ export function AutomationCard({
                 <Badge variant="outline" className="text-xs">
                   {automation.actions.length} action{automation.actions.length !== 1 ? 's' : ''}
                 </Badge>
-                {automation.is_system_quick_action && (
+                {automation.default_for_new_users && (
                   <Badge variant="secondary" className="text-xs gap-1">
                     <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                    Quick Action
+                    Default
                   </Badge>
                 )}
               </div>
@@ -145,6 +165,22 @@ export function AutomationCard({
 
             {/* Controls - stop propagation so clicks don't toggle expansion */}
             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              {/* Shortcut toggle for manual automations */}
+              {automation.trigger_type === 'manual' && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleShortcut}
+                  disabled={!isAutomationShortcut(automation.id) && !canAddMore()}
+                  title={isAutomationShortcut(automation.id) ? "Remove from shortcuts" : "Add to shortcuts"}
+                >
+                  {isAutomationShortcut(automation.id) ? (
+                    <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                  ) : (
+                    <Star className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </Button>
+              )}
               {isAdmin && (
                 <>
                   <Switch
@@ -188,9 +224,9 @@ export function AutomationCard({
                   </div>
                 ) : (
                   <p>
-                    {automation.is_system_quick_action 
-                      ? 'System-level quick action (visible to all users)'
-                      : 'Manual trigger - can be added to personal quick actions'}
+                    {automation.default_for_new_users 
+                      ? 'Default shortcut for new/reactivated users'
+                      : 'Manual trigger - users can add to their shortcuts'}
                   </p>
                 )}
               </div>

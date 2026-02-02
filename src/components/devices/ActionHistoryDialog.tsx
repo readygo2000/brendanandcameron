@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { History, User, Bot, Search, Filter } from "lucide-react";
+import { History, User, Bot, Search, Filter, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -19,6 +19,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useShortcuts } from "@/hooks/useShortcuts";
 
 interface ActionLog {
   id: string;
@@ -88,6 +89,25 @@ export function ActionHistoryDialog({
   const [selectedAction, setSelectedAction] = useState<string>("");
   const [deviceFilterOpen, setDeviceFilterOpen] = useState(false);
   const [actionFilterOpen, setActionFilterOpen] = useState(false);
+
+  const { 
+    isDeviceActionShortcut, 
+    addDeviceActionShortcut, 
+    removeShortcut, 
+    getShortcutId,
+    canAddMore 
+  } = useShortcuts();
+
+  const toggleShortcut = async (deviceId: string, actionType: string) => {
+    if (isDeviceActionShortcut(deviceId, actionType)) {
+      const shortcutId = getShortcutId(deviceId, actionType);
+      if (shortcutId) {
+        await removeShortcut(shortcutId);
+      }
+    } else {
+      await addDeviceActionShortcut(deviceId, actionType);
+    }
+  };
 
   const fetchDevices = useCallback(async () => {
     const { data, error } = await supabase
@@ -412,6 +432,23 @@ export function ActionHistoryDialog({
                       {getPerformerDisplay(action)} • {format(new Date(action.created_at), 'MMM d, yyyy h:mm a')}
                     </p>
                   </div>
+                  {/* Favorite button for device actions (not automation-triggered) */}
+                  {action.device && !action.automation_id && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => toggleShortcut(action.device_id, action.action_type)}
+                      disabled={!isDeviceActionShortcut(action.device_id, action.action_type) && !canAddMore()}
+                      title={isDeviceActionShortcut(action.device_id, action.action_type) ? "Remove from shortcuts" : "Add to shortcuts"}
+                    >
+                      {isDeviceActionShortcut(action.device_id, action.action_type) ? (
+                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                      ) : (
+                        <Star className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

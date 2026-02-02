@@ -14,6 +14,8 @@ import { Session } from "@supabase/supabase-js";
 import { useAutomations, Automation } from "@/hooks/useAutomations";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserSettings } from "@/hooks/useUserSettings";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { AutomationDialog } from "@/components/automations/AutomationDialog";
 import { AutomationCard } from "@/components/automations/AutomationCard";
 import { AutomationListItem } from "@/components/automations/AutomationListItem";
@@ -130,6 +132,9 @@ export default function Automations() {
       (selectedType === "default" && automation.default_for_new_users);
     return matchesSearch && matchesType;
   });
+
+  // Pagination
+  const pagination = usePagination(filteredAutomations, { initialPageSize: 10 });
 
   // Get scheduled automations for selected calendar date
   const scheduledAutomations = automations.filter(a => a.trigger_type === 'scheduled');
@@ -335,7 +340,7 @@ export default function Automations() {
           </Card>
         ) : userSettings.device_view_mode === "list" ? (
           <div className="space-y-2">
-            {filteredAutomations.map((automation) => (
+            {pagination.paginatedItems.map((automation) => (
               <AutomationListItem
                 key={automation.id}
                 automation={automation}
@@ -349,7 +354,7 @@ export default function Automations() {
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredAutomations.map((automation) => (
+            {pagination.paginatedItems.map((automation) => (
               <AutomationCard
                 key={automation.id}
                 automation={automation}
@@ -360,6 +365,27 @@ export default function Automations() {
               />
             ))}
           </div>
+        )}
+
+        {/* Pagination Controls */}
+        {filteredAutomations.length > 0 && (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            pageSize={pagination.pageSize}
+            pageSizeOptions={pagination.pageSizeOptions}
+            canGoNext={pagination.canGoNext}
+            canGoPrev={pagination.canGoPrev}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            onNextPage={pagination.nextPage}
+            onPrevPage={pagination.prevPage}
+            onFirstPage={pagination.goToFirstPage}
+            onLastPage={pagination.goToLastPage}
+          />
         )}
       </div>
 

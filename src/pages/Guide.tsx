@@ -12,6 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Search, Plus, Save, X, BookOpen } from "lucide-react";
 import { GuideSectionCard } from "@/components/guide/GuideSectionCard";
 import { useGuideFavorites } from "@/hooks/useGuideFavorites";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 interface GuideSection {
   id: string;
@@ -98,7 +100,8 @@ export default function Guide() {
     );
   }, [organizedSections, searchQuery]);
 
-  // Add mutation
+  // Pagination
+  const pagination = usePagination(filteredSections, { initialPageSize: 5, pageSizeOptions: [5, 10, 20] });
   const addMutation = useMutation({
     mutationFn: async ({ title, content }: { title: string; content: string }) => {
       const maxOrder = sections.reduce((max, s) => Math.max(max, s.sort_order), -1);
@@ -309,7 +312,7 @@ export default function Guide() {
               </CardContent>
             </Card>
           ) : (
-            filteredSections.map((section) => {
+            pagination.paginatedItems.map((section) => {
               const favoritePos = getFavoritePosition(section.id);
               const isSectionFavorite = isFavorite(section.id);
               const nonFavoritedSections = sections.filter(s => !favoriteSectionIds.includes(s.id));
@@ -350,6 +353,28 @@ export default function Guide() {
             })
           )}
         </div>
+
+        {/* Pagination Controls */}
+        {filteredSections.length > 0 && (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            pageSize={pagination.pageSize}
+            pageSizeOptions={pagination.pageSizeOptions}
+            canGoNext={pagination.canGoNext}
+            canGoPrev={pagination.canGoPrev}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            onNextPage={pagination.nextPage}
+            onPrevPage={pagination.prevPage}
+            onFirstPage={pagination.goToFirstPage}
+            onLastPage={pagination.goToLastPage}
+            compact
+          />
+        )}
       </div>
     </AppLayout>
   );

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { History, User, Bot, Filter, X } from "lucide-react";
+import { History, User, Bot } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -8,11 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface ActionLog {
   id: string;
@@ -31,6 +31,7 @@ interface ActionLog {
   profile?: {
     first_name: string | null;
     last_name: string | null;
+    avatar_url: string | null;
   };
 }
 
@@ -103,20 +104,20 @@ export function ActionHistoryDialog({
       // Fetch profile info for user actions
       const userIds = [...new Set((data || []).filter(a => !a.automation_id).map(a => a.user_id))];
       
-      let profilesMap: Record<string, { first_name: string | null; last_name: string | null }> = {};
+      let profilesMap: Record<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }> = {};
       
       if (userIds.length > 0) {
         const { data: profiles } = await supabase
           .from('profiles')
-          .select('user_id, first_name, last_name')
+          .select('user_id, first_name, last_name, avatar_url')
           .in('user_id', userIds);
         
         profilesMap = (profiles || []).reduce((acc, p) => {
           if (p.user_id) {
-            acc[p.user_id] = { first_name: p.first_name, last_name: p.last_name };
+            acc[p.user_id] = { first_name: p.first_name, last_name: p.last_name, avatar_url: p.avatar_url };
           }
           return acc;
-        }, {} as Record<string, { first_name: string | null; last_name: string | null }>);
+        }, {} as Record<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }>);
       }
 
       const enrichedActions = (data || []).map(action => ({
@@ -151,6 +152,13 @@ export function ActionHistoryDialog({
       return `${action.profile.first_name || ''} ${action.profile.last_name || ''}`.trim();
     }
     return 'Unknown User';
+  };
+
+  const getPerformerInitials = (action: ActionLog) => {
+    if (action.automation_id) return 'A';
+    const first = action.profile?.first_name?.charAt(0) || '';
+    const last = action.profile?.last_name?.charAt(0) || '';
+    return (first + last).toUpperCase() || '?';
   };
 
   return (
@@ -204,17 +212,18 @@ export function ActionHistoryDialog({
                   key={action.id}
                   className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
                 >
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                    action.automation_id 
-                      ? 'bg-secondary text-secondary-foreground' 
-                      : 'bg-primary/10 text-primary'
-                  }`}>
-                    {action.automation_id ? (
+                  {action.automation_id ? (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
                       <Bot className="h-5 w-5" />
-                    ) : (
-                      <User className="h-5 w-5" />
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={action.profile?.avatar_url || undefined} alt={getPerformerDisplay(action)} />
+                      <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                        {getPerformerInitials(action)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="font-medium text-foreground truncate">

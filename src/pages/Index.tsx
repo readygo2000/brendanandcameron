@@ -29,6 +29,7 @@ const Index = () => {
   const [devices, setDevices] = useState<Device[]>([]);
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [firstName, setFirstName] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
@@ -71,7 +72,7 @@ const Index = () => {
     try {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('approved')
+        .select('approved, first_name')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -81,6 +82,7 @@ const Index = () => {
         .eq('user_id', userId);
 
       setIsApproved(profile?.approved ?? false);
+      setFirstName(profile?.first_name ?? null);
       setIsAdmin(roles?.some(r => r.role === 'admin') ?? false);
       setLoading(false);
     } catch (error) {
@@ -175,7 +177,9 @@ const Index = () => {
       <div className="space-y-8 animate-slide-up">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back! Here's your home at a glance.</p>
+          <p className="text-muted-foreground">
+            Welcome back{firstName ? `, ${firstName}` : ''}! Here's your home at a glance.
+          </p>
         </div>
 
         {/* Quick Actions */}

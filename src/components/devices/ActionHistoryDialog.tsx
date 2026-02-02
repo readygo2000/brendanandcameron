@@ -151,6 +151,10 @@ export function ActionHistoryDialog({
     if (action.profile?.first_name || action.profile?.last_name) {
       return `${action.profile.first_name || ''} ${action.profile.last_name || ''}`.trim();
     }
+    // Fallback to performer_name stored in the log
+    if (action.performer_name) {
+      return action.performer_name;
+    }
     return 'Unknown User';
   };
 
@@ -158,7 +162,16 @@ export function ActionHistoryDialog({
     if (action.automation_id) return 'A';
     const first = action.profile?.first_name?.charAt(0) || '';
     const last = action.profile?.last_name?.charAt(0) || '';
-    return (first + last).toUpperCase() || '?';
+    if (first || last) {
+      return (first + last).toUpperCase();
+    }
+    // Fallback to performer_name initials
+    if (action.performer_name) {
+      const parts = action.performer_name.split(' ');
+      const initials = parts.map(p => p.charAt(0)).join('').toUpperCase();
+      return initials.slice(0, 2) || '?';
+    }
+    return '?';
   };
 
   return (

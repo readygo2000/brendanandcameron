@@ -88,9 +88,6 @@ export function AutomationListItem({
           <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
             {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
           </Badge>
-          {automation.default_for_new_users && (
-            <Star className="h-3 w-3 fill-amber-500 text-amber-500 shrink-0" />
-          )}
         </div>
         <p className="text-xs text-muted-foreground truncate">
           {automation.trigger_type === 'scheduled' 

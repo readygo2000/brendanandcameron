@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { History, User, Bot } from "lucide-react";
+import { History, User, Bot, Search, Filter } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -13,6 +13,12 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ActionLog {
   id: string;
@@ -35,25 +41,34 @@ interface ActionLog {
   };
 }
 
+interface Device {
+  id: string;
+  name: string;
+  device_type: string | null;
+  room: string | null;
+}
+
 interface ActionHistoryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   filterToCurrentUser?: boolean;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  'on': 'Turned On',
+  'off': 'Turned Off',
+  'open': 'Opened',
+  'close': 'Closed',
+  'run': 'Run',
+  '25': '25% Brightness',
+  '50': '50% Brightness',
+  '75': '75% Brightness',
+  '100': '100% Brightness',
+  'on100': '100% Brightness',
+};
+
 const getActionLabel = (actionType: string): string => {
-  const labels: Record<string, string> = {
-    'on': 'Turned On',
-    'off': 'Turned Off',
-    'open': 'Opened',
-    'close': 'Closed',
-    'run': 'Run',
-    '25': '25% Brightness',
-    '50': '50% Brightness',
-    '75': '75% Brightness',
-    '100': '100% Brightness',
-  };
-  return labels[actionType] || actionType;
+  return ACTION_LABELS[actionType] || actionType;
 };
 
 export function ActionHistoryDialog({ 
@@ -62,9 +77,28 @@ export function ActionHistoryDialog({
   filterToCurrentUser = true 
 }: ActionHistoryDialogProps) {
   const [actions, setActions] = useState<ActionLog[]>([]);
+  const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [showOnlyMyActions, setShowOnlyMyActions] = useState(filterToCurrentUser);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  
+  // Filter states
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDevice, setSelectedDevice] = useState<string>("");
+  const [selectedAction, setSelectedAction] = useState<string>("");
+  const [deviceFilterOpen, setDeviceFilterOpen] = useState(false);
+  const [actionFilterOpen, setActionFilterOpen] = useState(false);
+
+  const fetchDevices = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('devices')
+      .select('id, name, device_type, room')
+      .order('name');
+    
+    if (!error && data) {
+      setDevices(data);
+    }
+  }, []);
 
   const fetchActions = useCallback(async () => {
     setLoading(true);
@@ -137,8 +171,9 @@ export function ActionHistoryDialog({
   useEffect(() => {
     if (open) {
       fetchActions();
+      fetchDevices();
     }
-  }, [open, fetchActions]);
+  }, [open, fetchActions, fetchDevices]);
 
   useEffect(() => {
     setShowOnlyMyActions(filterToCurrentUser);
@@ -151,7 +186,6 @@ export function ActionHistoryDialog({
     if (action.profile?.first_name || action.profile?.last_name) {
       return `${action.profile.first_name || ''} ${action.profile.last_name || ''}`.trim();
     }
-    // Fallback to performer_name stored in the log
     if (action.performer_name) {
       return action.performer_name;
     }
@@ -165,7 +199,6 @@ export function ActionHistoryDialog({
     if (first || last) {
       return (first + last).toUpperCase();
     }
-    // Fallback to performer_name initials
     if (action.performer_name) {
       const parts = action.performer_name.split(' ');
       const initials = parts.map(p => p.charAt(0)).join('').toUpperCase();
@@ -174,9 +207,27 @@ export function ActionHistoryDialog({
     return '?';
   };
 
+  // Get unique action types from the fetched actions
+  const actionTypes = [...new Set(actions.map(a => a.action_type))].map(type => ({
+    value: type,
+    label: getActionLabel(type)
+  }));
+
+  // Filter actions
+  const filteredActions = actions.filter(action => {
+    const matchesSearch = 
+      (action.device?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (action.performer_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (action.profile?.first_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (action.profile?.last_name || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesDevice = !selectedDevice || action.device_id === selectedDevice;
+    const matchesAction = !selectedAction || action.action_type === selectedAction;
+    return matchesSearch && matchesDevice && matchesAction;
+  });
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh]">
+      <DialogContent className="max-w-2xl max-h-[85vh]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" />
@@ -184,20 +235,122 @@ export function ActionHistoryDialog({
           </DialogTitle>
         </DialogHeader>
         
-        <div className="flex items-center justify-between py-2 border-b">
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="filter-my-actions"
-              checked={showOnlyMyActions}
-              onCheckedChange={setShowOnlyMyActions}
+        {/* Filter Controls */}
+        <div className="space-y-3 border-b pb-3">
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by device or performer..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
             />
-            <Label htmlFor="filter-my-actions" className="text-sm">
-              Show only my actions
-            </Label>
           </div>
-          <span className="text-sm text-muted-foreground">
-            {actions.length} action{actions.length !== 1 ? 's' : ''}
-          </span>
+          
+          <div className="flex flex-wrap gap-2 items-center">
+            {/* My Actions Toggle */}
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="filter-my-actions"
+                checked={showOnlyMyActions}
+                onCheckedChange={setShowOnlyMyActions}
+              />
+              <Label htmlFor="filter-my-actions" className="text-sm whitespace-nowrap">
+                My actions only
+              </Label>
+            </div>
+            
+            {/* Device Filter */}
+            <Popover open={deviceFilterOpen} onOpenChange={setDeviceFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="w-[140px] justify-between">
+                  {selectedDevice ? devices.find(d => d.id === selectedDevice)?.name || 'Device' : "All Devices"}
+                  <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[200px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search devices..." />
+                  <CommandList>
+                    <CommandEmpty>No device found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value=""
+                        onSelect={() => {
+                          setSelectedDevice("");
+                          setDeviceFilterOpen(false);
+                        }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4", !selectedDevice ? "opacity-100" : "opacity-0")} />
+                        All Devices
+                      </CommandItem>
+                      {devices.map((device) => (
+                        <CommandItem
+                          key={device.id}
+                          value={device.name}
+                          onSelect={() => {
+                            setSelectedDevice(device.id);
+                            setDeviceFilterOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", selectedDevice === device.id ? "opacity-100" : "opacity-0")} />
+                          {device.name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            {/* Action Type Filter */}
+            <Popover open={actionFilterOpen} onOpenChange={setActionFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="w-[140px] justify-between">
+                  {selectedAction ? getActionLabel(selectedAction) : "All Actions"}
+                  <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[180px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search actions..." />
+                  <CommandList>
+                    <CommandEmpty>No action found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value=""
+                        onSelect={() => {
+                          setSelectedAction("");
+                          setActionFilterOpen(false);
+                        }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4", !selectedAction ? "opacity-100" : "opacity-0")} />
+                        All Actions
+                      </CommandItem>
+                      {actionTypes.map((type) => (
+                        <CommandItem
+                          key={type.value}
+                          value={type.label}
+                          onSelect={() => {
+                            setSelectedAction(type.value);
+                            setActionFilterOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", selectedAction === type.value ? "opacity-100" : "opacity-0")} />
+                          {type.label}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            <span className="text-sm text-muted-foreground ml-auto">
+              {filteredActions.length} result{filteredActions.length !== 1 ? 's' : ''}
+            </span>
+          </div>
         </div>
 
         <ScrollArea className="h-[400px] pr-4">
@@ -213,14 +366,23 @@ export function ActionHistoryDialog({
                 </div>
               ))}
             </div>
-          ) : actions.length === 0 ? (
+          ) : filteredActions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <History className="h-12 w-12 text-muted-foreground/50 mb-4" />
-              <p className="text-muted-foreground">No action history found</p>
+              {actions.length === 0 ? (
+                <>
+                  <History className="h-12 w-12 text-muted-foreground/50 mb-4" />
+                  <p className="text-muted-foreground">No action history found</p>
+                </>
+              ) : (
+                <>
+                  <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
+                  <p className="text-muted-foreground">No actions match your filters</p>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-2">
-              {actions.map((action) => (
+              {filteredActions.map((action) => (
                 <div 
                   key={action.id}
                   className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"

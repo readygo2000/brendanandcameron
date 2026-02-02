@@ -123,11 +123,11 @@ export function GuideSectionCard({
   }
 
   return (
-    <Card className={cn(isFavorite && "ring-2 ring-primary/50")}>
+    <Card className={cn(!isAdmin && isFavorite && "ring-2 ring-primary/50")}>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div className="flex items-start gap-2">
-          {/* Favorite reorder controls */}
-          {isFavorite && (
+          {/* Favorite reorder controls - only for non-admin users */}
+          {!isAdmin && isFavorite && (
             <div className="flex flex-col gap-0.5">
               <Button
                 variant="ghost"
@@ -156,21 +156,23 @@ export function GuideSectionCard({
         </div>
 
         <div className="flex items-center gap-1">
-          {/* Favorite star button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleFavorite}
-            disabled={!isFavorite && !canAddMoreFavorites}
-            title={isFavorite ? "Remove from favorites" : canAddMoreFavorites ? "Add to favorites" : "Favorites limit reached (3)"}
-          >
-            <Star 
-              className={cn(
-                "h-4 w-4",
-                isFavorite ? "fill-primary text-primary" : "text-muted-foreground"
-              )} 
-            />
-          </Button>
+          {/* Favorite star button - only for non-admin users */}
+          {!isAdmin && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleFavorite}
+              disabled={!isFavorite && !canAddMoreFavorites}
+              title={isFavorite ? "Remove from favorites" : canAddMoreFavorites ? "Add to favorites" : "Favorites limit reached (3)"}
+            >
+              <Star 
+                className={cn(
+                  "h-4 w-4",
+                  isFavorite ? "fill-primary text-primary" : "text-muted-foreground"
+                )} 
+              />
+            </Button>
+          )}
 
           {/* Admin controls for global reordering */}
           {isAdmin && (
@@ -222,8 +224,8 @@ export function GuideSectionCard({
           {highlightText(section.content, searchQuery)}
         </div>
 
-        {/* Show on dashboard toggle - only visible when favorited */}
-        {isFavorite && favorite && (
+        {/* Show on dashboard toggle - only visible when favorited and not admin */}
+        {!isAdmin && isFavorite && favorite && (
           <div className="flex items-center gap-2 pt-2 border-t">
             <Switch
               id={`dashboard-${section.id}`}

@@ -240,6 +240,7 @@ export type Database = {
         Row: {
           access_expires_at: string | null
           approved: boolean
+          avatar_url: string | null
           created_at: string
           email: string | null
           first_name: string | null
@@ -252,6 +253,7 @@ export type Database = {
         Insert: {
           access_expires_at?: string | null
           approved?: boolean
+          avatar_url?: string | null
           created_at?: string
           email?: string | null
           first_name?: string | null
@@ -264,6 +266,7 @@ export type Database = {
         Update: {
           access_expires_at?: string | null
           approved?: boolean
+          avatar_url?: string | null
           created_at?: string
           email?: string | null
           first_name?: string | null

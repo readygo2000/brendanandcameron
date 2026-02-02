@@ -16,6 +16,8 @@ import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";
 import { DeviceOptionsManager } from "@/components/admin/DeviceOptionsManager";
 import { PendingApproval } from "@/components/auth/PendingApproval";
+import { AvatarUpload } from "@/components/settings/AvatarUpload";
+import { useProfile } from "@/hooks/useProfile";
 
 export default function Settings() {
   const [session, setSession] = useState<Session | null>(null);
@@ -25,6 +27,7 @@ export default function Settings() {
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { profile, refreshProfile } = useProfile(session?.user?.id);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -162,6 +165,23 @@ export default function Settings() {
           </CardContent>
         </Card>
 
+        {/* Profile Photo */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Profile Photo</CardTitle>
+            <CardDescription>Upload a photo to personalize your account</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AvatarUpload
+              userId={session.user.id}
+              currentAvatarUrl={profile?.avatar_url || null}
+              firstName={profile?.first_name || null}
+              lastName={profile?.last_name || null}
+              onAvatarChange={() => refreshProfile()}
+            />
+          </CardContent>
+        </Card>
+
         {/* Account Info */}
         <Card>
           <CardHeader>
@@ -169,7 +189,15 @@ export default function Settings() {
             <CardDescription>Your account information</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Name</span>
+                <span className="text-sm font-medium">
+                  {profile?.first_name || profile?.last_name 
+                    ? `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim()
+                    : 'Not set'}
+                </span>
+              </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Email</span>
                 <span className="text-sm font-medium">{session.user.email}</span>

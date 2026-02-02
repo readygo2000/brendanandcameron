@@ -408,6 +408,10 @@ export type Database = {
       is_access_valid: { Args: { _user_id: string }; Returns: boolean }
       is_user_approved: { Args: { _user_id: string }; Returns: boolean }
       lookup_pin: { Args: { _pin: string }; Returns: Json }
+      push_device_favorites_to_user: {
+        Args: { _is_admin: boolean; _user_id: string }
+        Returns: undefined
+      }
       validate_pin_and_claim: {
         Args: { _email: string; _pin: string; _user_id: string }
         Returns: Json

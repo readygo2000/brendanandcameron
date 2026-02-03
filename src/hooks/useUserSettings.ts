@@ -5,7 +5,7 @@ export type DeviceViewMode = "tile" | "list";
 
 export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites" | "transit_favorites";
 
-const DEFAULT_SECTION_ORDER: DashboardSection[] = [
+const FALLBACK_SECTION_ORDER: DashboardSection[] = [
   "guide_favorites",
   "quick_actions",
   "transit_favorites",
@@ -21,8 +21,34 @@ interface UserSettings {
 
 const DEFAULT_SETTINGS: UserSettings = {
   device_view_mode: "tile",
-  dashboard_section_order: DEFAULT_SECTION_ORDER,
+  dashboard_section_order: FALLBACK_SECTION_ORDER,
 };
+
+async function fetchDefaultDashboardOrder(): Promise<DashboardSection[]> {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'default_dashboard_order')
+      .maybeSingle();
+
+    if (error) throw error;
+    if (data?.value) {
+      const parsed = JSON.parse(data.value) as DashboardSection[];
+      // Ensure all sections are included
+      const result = [...parsed];
+      FALLBACK_SECTION_ORDER.forEach(section => {
+        if (!result.includes(section)) {
+          result.push(section);
+        }
+      });
+      return result;
+    }
+  } catch (error) {
+    console.error('Error fetching default dashboard order:', error);
+  }
+  return FALLBACK_SECTION_ORDER;
+}
 
 export function useUserSettings(userId: string | undefined) {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
@@ -46,10 +72,10 @@ export function useUserSettings(userId: string | undefined) {
 
       if (data) {
         // Ensure new sections are included for existing users
-        let sectionOrder = (data.dashboard_section_order as DashboardSection[]) || DEFAULT_SECTION_ORDER;
+        let sectionOrder = (data.dashboard_section_order as DashboardSection[]) || FALLBACK_SECTION_ORDER;
         
         // Add any missing sections from defaults (for backwards compatibility)
-        DEFAULT_SECTION_ORDER.forEach(section => {
+        FALLBACK_SECTION_ORDER.forEach(section => {
           if (!sectionOrder.includes(section)) {
             sectionOrder = [...sectionOrder, section];
           }
@@ -60,7 +86,12 @@ export function useUserSettings(userId: string | undefined) {
           dashboard_section_order: sectionOrder,
         });
       } else {
-        setSettings(DEFAULT_SETTINGS);
+        // New user - fetch admin-configured default order
+        const defaultOrder = await fetchDefaultDashboardOrder();
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          dashboard_section_order: defaultOrder,
+        });
       }
     } catch (error) {
       console.error('Error fetching user settings:', error);

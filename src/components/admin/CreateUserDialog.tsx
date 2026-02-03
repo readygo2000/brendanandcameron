@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { UserPlus, CalendarIcon, Copy, Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
   const [endDate, setEndDate] = useState<Date | undefined>();
   const [frontDoorCode, setFrontDoorCode] = useState("");
   const [frontDoorCodeExpires, setFrontDoorCodeExpires] = useState<Date | undefined>();
+  const [previewOnly, setPreviewOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [createdUser, setCreatedUser] = useState<{
     firstName: string;
@@ -87,6 +89,7 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
           accessExpiresAt: endDate?.toISOString() || null,
           frontDoorCode: frontDoorCode || null,
           frontDoorCodeExpiresAt: frontDoorCodeExpires?.toISOString() || null,
+          previewOnly,
         },
         headers,
       });
@@ -141,6 +144,7 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
       setEndDate(undefined);
       setFrontDoorCode("");
       setFrontDoorCodeExpires(undefined);
+      setPreviewOnly(false);
       setCreatedUser(null);
       setCopied(false);
     }, 200);
@@ -337,6 +341,20 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
                 </div>
               </div>
             )}
+
+            <div className="flex items-center justify-between rounded-lg border p-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="previewOnly" className="font-medium">Preview Only</Label>
+                <p className="text-xs text-muted-foreground">
+                  User can view but not control devices or run automations
+                </p>
+              </div>
+              <Switch
+                id="previewOnly"
+                checked={previewOnly}
+                onCheckedChange={setPreviewOnly}
+              />
+            </div>
 
             <Button
               onClick={handleCreate}

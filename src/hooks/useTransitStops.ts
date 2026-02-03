@@ -131,12 +131,6 @@ export function useTransitArrivals(stop: TransitStop | null) {
         direction: stop.direction,
       });
 
-      const { data, error } = await supabase.functions.invoke('cta-arrivals', {
-        body: null,
-        headers: {},
-      });
-
-      // Use fetch directly for query params
       const response = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/cta-arrivals?${params}`,
         {

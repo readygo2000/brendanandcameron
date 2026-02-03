@@ -34,9 +34,22 @@ export function GuideFavorites({
   const navigate = useNavigate();
   const { data: frontDoorCode } = useFrontDoorCode();
 
+  // Format expiration date for display
+  const formatExpirationDate = (dateStr: string | null) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    return date.toLocaleDateString(undefined, { 
+      weekday: 'short', 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
   // Variable values for substitution
   const variableValues = {
     front_door_code: frontDoorCode?.code || "",
+    front_door_code_expires: formatExpirationDate(frontDoorCode?.expiresAt ?? null),
   };
 
   // Fetch guide sections data

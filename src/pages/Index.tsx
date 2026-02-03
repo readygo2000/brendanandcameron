@@ -15,6 +15,8 @@ import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
 import { useUserSettings, DashboardSection } from "@/hooks/useUserSettings";
 import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 import { useTransitFavorites } from "@/hooks/useTransitFavorites";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
+import { usePreviewDefaults } from "@/hooks/usePreviewDefaults";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
@@ -43,6 +45,12 @@ const Index = () => {
   const { toast } = useToast();
   const { logAction } = useDeviceActionLogs();
   const { automations } = useAutomations();
+  const { isPreviewMode } = usePreviewMode();
+  const { 
+    defaultDashboardOrder,
+    defaultGuideFavorites,
+    defaultTransitFavorites,
+  } = usePreviewDefaults();
   const { 
     isFavorite, 
     toggleFavorite, 
@@ -60,6 +68,11 @@ const Index = () => {
   const {
     favorites: transitFavorites,
   } = useTransitFavorites(session?.user?.id);
+
+  // Use preview defaults when in preview mode
+  const activeDashboardOrder = isPreviewMode ? defaultDashboardOrder : settings.dashboard_section_order;
+  const activeGuideFavorites = isPreviewMode ? defaultGuideFavorites : dashboardFavorites;
+  const activeTransitFavorites = isPreviewMode ? defaultTransitFavorites : transitFavorites;
   
   // Get manual automations for quick actions
   const manualAutomations = automations.filter(a => a.trigger_type === 'manual');
@@ -182,12 +195,33 @@ const Index = () => {
   };
 
   const renderSection = (sectionKey: DashboardSection, index: number) => {
-    const order = settings.dashboard_section_order;
+    const order = activeDashboardOrder;
     const canMoveUp = index > 0;
     const canMoveDown = index < order.length - 1;
+    const showReorder = isReorderMode && !isPreviewMode;
 
     switch (sectionKey) {
       case 'favorites':
+        // In preview mode, show empty favorite devices section
+        if (isPreviewMode) {
+          return (
+            <FavoriteDevices
+              key={sectionKey}
+              devices={[]}
+              favoriteDeviceIds={new Set<string>()}
+              isFavorite={() => false}
+              canAddMore={() => true}
+              toggleFavorite={async () => ({ success: false })}
+              onAction={handleWebhookAction}
+              loading={false}
+              showReorderControls={false}
+              onMoveUp={() => {}}
+              onMoveDown={() => {}}
+              canMoveUp={false}
+              canMoveDown={false}
+            />
+          );
+        }
         return (
           <FavoriteDevices
             key={sectionKey}
@@ -198,7 +232,7 @@ const Index = () => {
             toggleFavorite={toggleFavorite}
             onAction={handleWebhookAction}
             loading={favoritesLoading}
-            showReorderControls={isReorderMode}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
@@ -211,8 +245,8 @@ const Index = () => {
             key={sectionKey}
             devices={devices}
             onTriggerAction={handleWebhookAction}
-            manualAutomations={manualAutomations}
-            showReorderControls={isReorderMode}
+            manualAutomations={isPreviewMode ? [] : manualAutomations}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
@@ -224,11 +258,12 @@ const Index = () => {
           <RecentActions 
             key={sectionKey}
             onRepeatAction={handleRepeatAction}
-            showReorderControls={isReorderMode}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
             canMoveDown={canMoveDown}
+            isPreviewMode={isPreviewMode}
           />
         );
       case 'upcoming_automations':
@@ -236,7 +271,7 @@ const Index = () => {
           <UpcomingAutomations 
             key={sectionKey}
             automations={automations}
-            showReorderControls={isReorderMode}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
@@ -245,12 +280,12 @@ const Index = () => {
         );
       case 'guide_favorites':
         // Only render if there are active dashboard favorites
-        if (dashboardFavorites.length === 0) return null;
+        if (activeGuideFavorites.length === 0) return null;
         return (
           <GuideFavorites
             key={sectionKey}
-            dashboardFavorites={dashboardFavorites}
-            showReorderControls={isReorderMode}
+            dashboardFavorites={activeGuideFavorites}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
@@ -259,12 +294,12 @@ const Index = () => {
         );
       case 'transit_favorites':
         // Only render if there are transit favorites
-        if (transitFavorites.length === 0) return null;
+        if (activeTransitFavorites.length === 0) return null;
         return (
           <TransitFavorites
             key={sectionKey}
-            favorites={transitFavorites}
-            showReorderControls={isReorderMode}
+            favorites={activeTransitFavorites}
+            showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
             canMoveUp={canMoveUp}
@@ -301,21 +336,23 @@ const Index = () => {
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
-              {firstName ? `Welcome, ${firstName}` : 'Dashboard'}
+              {isPreviewMode ? 'New User Preview' : firstName ? `Welcome, ${firstName}` : 'Dashboard'}
             </h1>
           </div>
-          <Button
-            variant={isReorderMode ? "default" : "outline"}
-            size="sm"
-            onClick={() => setIsReorderMode(!isReorderMode)}
-            className="shrink-0 h-8 px-2 sm:px-3"
-          >
-            <Settings2 className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">{isReorderMode ? "Done" : "Reorder"}</span>
-          </Button>
+          {!isPreviewMode && (
+            <Button
+              variant={isReorderMode ? "default" : "outline"}
+              size="sm"
+              onClick={() => setIsReorderMode(!isReorderMode)}
+              className="shrink-0 h-8 px-2 sm:px-3"
+            >
+              <Settings2 className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">{isReorderMode ? "Done" : "Reorder"}</span>
+            </Button>
+          )}
         </div>
 
-        {settings.dashboard_section_order.map((sectionKey, index) => {
+        {activeDashboardOrder.map((sectionKey, index) => {
           const section = renderSection(sectionKey, index);
           if (!section) return null;
           return (

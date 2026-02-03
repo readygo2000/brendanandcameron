@@ -13,6 +13,7 @@ interface RecentActionsProps {
   onMoveDown?: () => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  isPreviewMode?: boolean;
 }
 
 const getActionIcon = (actionType: string) => {
@@ -64,6 +65,7 @@ export function RecentActions({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  isPreviewMode = false,
 }: RecentActionsProps) {
   const { recentActions, loading } = useDeviceActionLogs();
   const { 
@@ -75,8 +77,8 @@ export function RecentActions({
   } = useShortcuts();
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
-  // Show only the last 3 actions on the dashboard
-  const displayedActions = recentActions.slice(0, 3);
+  // Show only the last 3 actions on the dashboard (or empty in preview mode)
+  const displayedActions = isPreviewMode ? [] : recentActions.slice(0, 3);
 
   const toggleShortcut = async (deviceId: string, actionType: string) => {
     if (isDeviceActionShortcut(deviceId, actionType)) {

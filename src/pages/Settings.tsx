@@ -19,6 +19,7 @@ import {
   Users,
   Settings2,
   LayoutDashboard,
+  Activity,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
@@ -26,6 +27,7 @@ import { UserManagement } from "@/components/admin/UserManagement";
 import { DeviceOptionsManager } from "@/components/admin/DeviceOptionsManager";
 import { MaxFavoritesSettings } from "@/components/settings/MaxFavoritesSettings";
 import { DefaultOrderSettings } from "@/components/admin/DefaultOrderSettings";
+import { UserActivityLogs } from "@/components/admin/UserActivityLogs";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { useProfile } from "@/hooks/useProfile";
@@ -189,6 +191,19 @@ export default function Settings() {
                   </AccordionTrigger>
                   <AccordionContent className="pt-2 pb-4">
                     <DefaultOrderSettings embedded />
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* User Activity Logs */}
+                <AccordionItem value="activity" className="border-b-0">
+                  <AccordionTrigger className="hover:no-underline py-3">
+                    <div className="flex items-center gap-2">
+                      <Activity className="h-4 w-4 text-muted-foreground" />
+                      <span>User Activity Logs</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-2 pb-4">
+                    <UserActivityLogs embedded />
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>

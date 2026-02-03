@@ -127,6 +127,30 @@ export default function Auth() {
           : false;
 
         if (profile?.approved && !isExpired) {
+          // Log the login activity
+          try {
+            const session = await supabase.auth.getSession();
+            if (session.data.session?.access_token) {
+              await fetch(
+                `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/user_activity_logs`,
+                {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+                    'Authorization': `Bearer ${session.data.session.access_token}`,
+                  },
+                  body: JSON.stringify({
+                    user_id: userId,
+                    activity_type: 'login',
+                    metadata: { method: 'session' },
+                  }),
+                }
+              );
+            }
+          } catch (error) {
+            console.error('Failed to log login activity:', error);
+          }
           navigate("/");
           return;
         }

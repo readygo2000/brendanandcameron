@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { z } from "zod";
+import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +16,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mail, Lock, User } from "lucide-react";
+import { Loader2, Mail, Lock, User, CalendarIcon, X, DoorOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface EditUserDialogProps {
   open: boolean;
@@ -25,6 +29,8 @@ interface EditUserDialogProps {
     first_name: string | null;
     last_name: string | null;
     is_google_user?: boolean;
+    front_door_code?: string | null;
+    front_door_code_expires_at?: string | null;
   } | null;
   onUserUpdated: () => void;
 }
@@ -38,6 +44,8 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [frontDoorCode, setFrontDoorCode] = useState("");
+  const [frontDoorCodeExpires, setFrontDoorCodeExpires] = useState<Date | undefined>();
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -47,6 +55,8 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
       setLastName(user.last_name || "");
       setEmail(user.email || "");
       setPassword("");
+      setFrontDoorCode(user.front_door_code || "");
+      setFrontDoorCodeExpires(user.front_door_code_expires_at ? new Date(user.front_door_code_expires_at) : undefined);
     }
   }, [user]);
 
@@ -96,6 +106,8 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
         userId: user.user_id,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        frontDoorCode: frontDoorCode || null,
+        frontDoorCodeExpiresAt: frontDoorCodeExpires?.toISOString() || null,
       };
 
       // Only include email/password for non-Google users
@@ -215,6 +227,70 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
               />
             </div>
           </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-front-door-code">
+              Front Door Code
+              <span className="text-muted-foreground ml-1 text-xs">(optional, 4 digits)</span>
+            </Label>
+            <div className="relative">
+              <DoorOpen className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="edit-front-door-code"
+                value={frontDoorCode}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setFrontDoorCode(value);
+                }}
+                placeholder="1234"
+                className="pl-10 font-mono tracking-widest"
+                maxLength={4}
+              />
+            </div>
+          </div>
+
+          {frontDoorCode && (
+            <div className="space-y-2">
+              <Label>Front Door Code Expiration</Label>
+              <div className="flex gap-2">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "flex-1 justify-start text-left font-normal",
+                        !frontDoorCodeExpires && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {frontDoorCodeExpires ? format(frontDoorCodeExpires, "PPP") : "No expiration"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={frontDoorCodeExpires}
+                      onSelect={setFrontDoorCodeExpires}
+                      disabled={(date) => date < new Date()}
+                      initialFocus
+                      className="pointer-events-auto"
+                    />
+                  </PopoverContent>
+                </Popover>
+                {frontDoorCodeExpires && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setFrontDoorCodeExpires(undefined)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

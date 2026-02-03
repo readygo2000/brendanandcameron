@@ -2,6 +2,7 @@ import { useRef, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { VariablePicker, replaceVariables } from "@/components/ui/variable-picker";
 import {
   Bold,
   Italic,
@@ -22,6 +23,7 @@ interface RichTextEditorProps {
   placeholder?: string;
   className?: string;
   minHeight?: string;
+  showVariables?: boolean;
 }
 
 const ToolbarButton = ({
@@ -62,6 +64,7 @@ export function RichTextEditor({
   placeholder = "Enter content...",
   className,
   minHeight = "150px",
+  showVariables = false,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const isInitialized = useRef(false);
@@ -120,6 +123,14 @@ export function RichTextEditor({
     const text = e.clipboardData.getData("text/plain");
     document.execCommand("insertText", false, text);
   }, []);
+
+  const handleInsertVariable = useCallback((variable: string) => {
+    if (editorRef.current) {
+      editorRef.current.focus();
+      document.execCommand("insertText", false, variable);
+      onChange(editorRef.current.innerHTML);
+    }
+  }, [onChange]);
 
   const insertLink = useCallback(() => {
     const url = prompt("Enter URL:");
@@ -214,6 +225,13 @@ export function RichTextEditor({
         <ToolbarButton onClick={() => execCommand("redo")} title="Redo">
           <Redo className="h-4 w-4" />
         </ToolbarButton>
+
+        {showVariables && (
+          <>
+            <Separator orientation="vertical" className="h-6 mx-1" />
+            <VariablePicker onInsert={handleInsertVariable} />
+          </>
+        )}
       </div>
 
       {/* Editor */}
@@ -238,22 +256,30 @@ export function RichTextEditor({
   );
 }
 
-// Component to safely render rich text content
+// Component to safely render rich text content with variable substitution
 export function RichTextContent({
   content,
   className,
+  variableValues,
 }: {
   content: string;
   className?: string;
+  variableValues?: Record<string, string | null | undefined>;
 }) {
+  // Replace variables if values provided
+  let processedContent = content;
+  if (variableValues) {
+    processedContent = replaceVariables(content, variableValues);
+  }
+
   // Check if content appears to be HTML or plain text
-  const isHtml = /<[^>]+>/.test(content);
+  const isHtml = /<[^>]+>/.test(processedContent);
 
   if (!isHtml) {
     // Plain text - render with preserved whitespace
     return (
       <div className={cn("whitespace-pre-wrap", className)}>
-        {content}
+        {processedContent}
       </div>
     );
   }
@@ -268,7 +294,7 @@ export function RichTextContent({
         "prose-a:text-primary prose-a:underline",
         className
       )}
-      dangerouslySetInnerHTML={{ __html: content }}
+      dangerouslySetInnerHTML={{ __html: processedContent }}
     />
   );
 }

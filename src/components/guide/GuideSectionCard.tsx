@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GuideFavorite } from "@/hooks/useGuideFavorites";
+import { useFrontDoorCode } from "@/hooks/useFrontDoorCode";
 
 interface GuideSection {
   id: string;
@@ -81,6 +82,13 @@ export function GuideSectionCard({
   canAdminMoveDown,
   isPending,
 }: GuideSectionCardProps) {
+  const { data: frontDoorCode } = useFrontDoorCode();
+  
+  // Variable values for substitution
+  const variableValues = {
+    front_door_code: frontDoorCode?.code || "",
+  };
+
   const highlightText = (text: string, query: string) => {
     if (!query.trim()) return text;
     const parts = text.split(new RegExp(`(${query})`, 'gi'));
@@ -112,6 +120,7 @@ export function GuideSectionCard({
             onChange={onSetEditContent}
             placeholder="Write your guide content here..."
             minHeight="180px"
+            showVariables={true}
           />
           <div className="flex gap-2">
             <Button onClick={onSaveEdit} disabled={isPending}>
@@ -235,6 +244,7 @@ export function GuideSectionCard({
           <RichTextContent 
             content={section.content} 
             className="text-sm text-muted-foreground"
+            variableValues={variableValues}
           />
         )}
 

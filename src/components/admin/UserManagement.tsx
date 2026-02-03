@@ -75,7 +75,11 @@ function getUserStatus(user: UserProfile): UserStatus {
   return 'active';
 }
 
-export function UserManagement() {
+interface UserManagementProps {
+  embedded?: boolean;
+}
+
+export function UserManagement({ embedded = false }: UserManagementProps) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -201,11 +205,17 @@ export function UserManagement() {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
+      <div className={embedded ? "flex items-center justify-center py-4" : undefined}>
+        {!embedded ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ) : (
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
+        )}
+      </div>
     );
   }
 

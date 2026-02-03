@@ -7,9 +7,18 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { 
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { 
   Moon, 
   Sun,
-  Shield
+  Shield,
+  Users,
+  Settings2,
+  LayoutDashboard,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
@@ -127,24 +136,64 @@ export default function Settings() {
           )}
         </div>
 
-        {/* Admin User Management */}
+        {/* Admin Section - Collapsible Accordion */}
         {isAdmin && (
-          <UserManagement />
-        )}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                <CardTitle>Admin Settings</CardTitle>
+              </div>
+              <CardDescription>
+                Manage users, devices, and app-wide configurations
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <Accordion type="single" collapsible className="w-full">
+                {/* User Management */}
+                <AccordionItem value="users" className="border-b-0">
+                  <AccordionTrigger className="hover:no-underline py-3">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span>User Management</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-2 pb-4">
+                    <UserManagement embedded />
+                  </AccordionContent>
+                </AccordionItem>
 
-        {/* Admin Device Options Management */}
-        {isAdmin && (
-          <DeviceOptionsManager />
-        )}
+                {/* Device Configuration */}
+                <AccordionItem value="devices" className="border-b-0">
+                  <AccordionTrigger className="hover:no-underline py-3">
+                    <div className="flex items-center gap-2">
+                      <Settings2 className="h-4 w-4 text-muted-foreground" />
+                      <span>Device Configuration</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-2 pb-4">
+                    <DeviceOptionsManager embedded />
+                    <div className="mt-4">
+                      <MaxFavoritesSettings embedded />
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
 
-        {/* Admin Max Favorites Setting */}
-        {isAdmin && (
-          <MaxFavoritesSettings />
-        )}
-
-        {/* Admin Default Order Settings */}
-        {isAdmin && (
-          <DefaultOrderSettings />
+                {/* Default Order Settings */}
+                <AccordionItem value="defaults" className="border-b-0">
+                  <AccordionTrigger className="hover:no-underline py-3">
+                    <div className="flex items-center gap-2">
+                      <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
+                      <span>Default Order & Preview</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-2 pb-4">
+                    <DefaultOrderSettings embedded />
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </CardContent>
+          </Card>
         )}
 
         {/* Appearance */}

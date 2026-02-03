@@ -78,13 +78,28 @@ export function TransitStopCard({
   if (compact) {
     return (
       <div className="flex items-center gap-2 py-1.5 px-2 rounded border border-border bg-card hover:bg-muted/50 transition-colors">
-        {/* Icon */}
-        <div className={cn(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-foreground",
-          getIconBgColor()
-        )}>
-          <TransitIcon className="h-3 w-3 text-white" />
-        </div>
+        {/* Icon - clickable for directions */}
+        {stop.google_maps_url ? (
+          <a 
+            href={stop.google_maps_url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className={cn(
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-foreground hover:opacity-80 transition-opacity",
+              getIconBgColor()
+            )}
+            title="Get directions"
+          >
+            <TransitIcon className="h-3 w-3 text-white" />
+          </a>
+        ) : (
+          <div className={cn(
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-foreground",
+            getIconBgColor()
+          )}>
+            <TransitIcon className="h-3 w-3 text-white" />
+          </div>
+        )}
         
         {/* Stop info */}
         <div className="min-w-0 flex-1">

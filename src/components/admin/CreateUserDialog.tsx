@@ -98,8 +98,7 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
       if (!data.success) throw new Error(data.error);
 
       // Generate welcome message
-      const siteUrl = window.location.origin;
-      const welcomeMessage = `Welcome to Cottage Control, ${firstName.trim()}! 🏡\n\nYou've been invited to join our smart home system.\n\n📱 Visit: ${siteUrl}\n🔑 Your PIN: ${pin}\n\nUse this PIN to create your account. See you at the cottage!`;
+      const welcomeMessage = `You're invited to sign up for Cottage Control. Please visit brendanandcameron.com, click Sign Up, and enter this PIN: ${pin}. If applicable, your front door entry code will be visible when you log in.`;
 
       setCreatedUser({
         firstName: firstName.trim(),

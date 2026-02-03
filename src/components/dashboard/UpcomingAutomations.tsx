@@ -87,7 +87,7 @@ export function UpcomingAutomations({
       icon={Calendar}
       action={{
         label: "View all",
-        onClick: () => navigate("/automations"),
+        onClick: () => navigate("/automations?filter=scheduled"),
       }}
       showDragHandle={showReorderControls}
       onMoveUp={onMoveUp}

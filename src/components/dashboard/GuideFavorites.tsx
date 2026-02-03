@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { GuideFavorite } from "@/hooks/useGuideFavorites";
 import { useFrontDoorCode } from "@/hooks/useFrontDoorCode";
-import { replaceVariables } from "@/components/ui/variable-picker";
+
 import { RichTextContent } from "@/components/ui/rich-text-editor";
 
 interface GuideFavoritesProps {
@@ -77,16 +77,6 @@ export function GuideFavorites({
     return null;
   }
 
-  const getPreviewText = (content: string) => {
-    // Strip HTML tags first
-    const strippedContent = content.replace(/<[^>]+>/g, '');
-    // Replace variables
-    const processedContent = replaceVariables(strippedContent, variableValues);
-    // Get first 6 lines or first 300 characters (2x previous)
-    const lines = processedContent.split('\n').filter(line => line.trim()).slice(0, 6);
-    const preview = lines.join('\n');
-    return preview.length > 300 ? preview.substring(0, 300) + '...' : preview;
-  };
 
   const handleToggleExpand = (sectionId: string) => {
     setExpandedSectionId(prev => prev === sectionId ? null : sectionId);
@@ -124,9 +114,14 @@ export function GuideFavorites({
                     {section.title}
                   </h4>
                   {!isExpanded && (
-                    <p className="text-xs text-muted-foreground line-clamp-4 whitespace-pre-wrap">
-                      {getPreviewText(section.content)}
-                    </p>
+                    <div className="max-h-24 overflow-hidden relative">
+                      <RichTextContent 
+                        content={section.content} 
+                        className="text-xs text-muted-foreground"
+                        variableValues={variableValues}
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-card to-transparent" />
+                    </div>
                   )}
                 </div>
                 {isExpanded ? (

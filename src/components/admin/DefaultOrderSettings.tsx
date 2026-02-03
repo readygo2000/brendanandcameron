@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronUp, ChevronDown, GripVertical, LayoutDashboard, BookOpen } from "lucide-react";
+import { ChevronUp, ChevronDown, GripVertical, LayoutDashboard, BookOpen, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DashboardSection } from "@/hooks/useUserSettings";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
+import { Separator } from "@/components/ui/separator";
 
 const DASHBOARD_SECTION_LABELS: Record<DashboardSection, string> = {
   guide_favorites: "Guide Highlights",
@@ -34,6 +36,7 @@ interface GuideSection {
 export function DefaultOrderSettings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { isPreviewMode, enablePreviewMode, disablePreviewMode } = usePreviewMode();
 
   // Fetch default dashboard order from app_settings
   const { data: dashboardOrder = ALL_SECTIONS } = useQuery({
@@ -269,6 +272,36 @@ export function DefaultOrderSettings() {
             )}
           </div>
         )}
+
+        {/* Preview Mode Section */}
+        <Separator />
+        <div className="space-y-3">
+          <h4 className="font-medium text-sm flex items-center gap-2">
+            <Eye className="h-4 w-4" />
+            Preview as New User
+          </h4>
+          <p className="text-sm text-muted-foreground">
+            Temporarily view the app as a new user would see it, with default settings and favorites.
+          </p>
+          {isPreviewMode ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={disablePreviewMode}
+            >
+              Exit Preview Mode
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={enablePreviewMode}
+            >
+              <Eye className="h-4 w-4 mr-2" />
+              Enter Preview Mode
+            </Button>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

@@ -18,6 +18,8 @@ import { MobileNav } from "./MobileNav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { PreviewModeBanner } from "@/components/admin/PreviewModeBanner";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import {
   Tooltip,
   TooltipContent,
@@ -104,9 +106,12 @@ export function AppLayout({ children }: AppLayoutProps) {
     return button;
   };
 
+  const { isPreviewMode } = usePreviewMode();
+
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background memphis-dots">
+      <PreviewModeBanner />
+      <div className={cn("min-h-screen bg-background memphis-dots", isPreviewMode && "pt-10")}>
         {/* Desktop Sidebar */}
         {!isMobile && (
           <aside 

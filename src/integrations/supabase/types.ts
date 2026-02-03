@@ -268,6 +268,8 @@ export type Database = {
           created_at: string
           email: string | null
           first_name: string | null
+          front_door_code: string | null
+          front_door_code_expires_at: string | null
           id: string
           last_name: string | null
           pin: string | null
@@ -281,6 +283,8 @@ export type Database = {
           created_at?: string
           email?: string | null
           first_name?: string | null
+          front_door_code?: string | null
+          front_door_code_expires_at?: string | null
           id?: string
           last_name?: string | null
           pin?: string | null
@@ -294,6 +298,8 @@ export type Database = {
           created_at?: string
           email?: string | null
           first_name?: string | null
+          front_door_code?: string | null
+          front_door_code_expires_at?: string | null
           id?: string
           last_name?: string | null
           pin?: string | null

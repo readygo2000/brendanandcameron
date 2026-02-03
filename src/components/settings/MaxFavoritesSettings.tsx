@@ -7,7 +7,11 @@ import { useAppSettings } from "@/hooks/useAppSettings";
 import { useToast } from "@/hooks/use-toast";
 import { Star, Loader2 } from "lucide-react";
 
-export function MaxFavoritesSettings() {
+interface MaxFavoritesSettingsProps {
+  embedded?: boolean;
+}
+
+export function MaxFavoritesSettings({ embedded = false }: MaxFavoritesSettingsProps) {
   const { settings, updateSetting, loading } = useAppSettings();
   const [value, setValue] = useState<string>("");
   const [saving, setSaving] = useState(false);
@@ -49,11 +53,58 @@ export function MaxFavoritesSettings() {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
+      <div className={embedded ? "flex items-center justify-center py-4" : undefined}>
+        {!embedded ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ) : (
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
+        )}
+      </div>
+    );
+  }
+
+  const content = (
+    <div className="space-y-2">
+      <div className="flex items-end gap-3">
+        <div className="space-y-2 flex-1 max-w-[200px]">
+          <Label htmlFor="max-favorites">Maximum Favorites (1-50)</Label>
+          <Input
+            id="max-favorites"
+            type="number"
+            min={1}
+            max={50}
+            value={value || displayValue}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="6"
+          />
+        </div>
+        <Button 
+          onClick={handleSave} 
+          disabled={saving || (!value && displayValue === String(settings.max_device_favorites))}
+        >
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Save
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Current limit: {settings.max_device_favorites} devices per user
+      </p>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-2 rounded-lg border p-3 bg-muted/30">
+        <div className="flex items-center gap-2">
+          <Star className="h-4 w-4 text-device-lights" />
+          <span className="font-medium text-sm">Device Favorites Limit</span>
+        </div>
+        {content}
+      </div>
     );
   }
 
@@ -69,30 +120,7 @@ export function MaxFavoritesSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-end gap-3">
-          <div className="space-y-2 flex-1 max-w-[200px]">
-            <Label htmlFor="max-favorites">Maximum Favorites (1-50)</Label>
-            <Input
-              id="max-favorites"
-              type="number"
-              min={1}
-              max={50}
-              value={value || displayValue}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder="6"
-            />
-          </div>
-          <Button 
-            onClick={handleSave} 
-            disabled={saving || (!value && displayValue === String(settings.max_device_favorites))}
-          >
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground mt-2">
-          Current limit: {settings.max_device_favorites} devices per user
-        </p>
+        {content}
       </CardContent>
     </Card>
   );

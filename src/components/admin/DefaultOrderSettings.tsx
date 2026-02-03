@@ -33,7 +33,11 @@ interface GuideSection {
   sort_order: number;
 }
 
-export function DefaultOrderSettings() {
+interface DefaultOrderSettingsProps {
+  embedded?: boolean;
+}
+
+export function DefaultOrderSettings({ embedded = false }: DefaultOrderSettingsProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isPreviewMode, enablePreviewMode, disablePreviewMode } = usePreviewMode();
@@ -166,6 +170,139 @@ export function DefaultOrderSettings() {
   const dashboardOrderChanged = JSON.stringify(localDashboardOrder) !== JSON.stringify(dashboardOrder);
   const guideOrderChanged = JSON.stringify(localGuideOrder.map(s => s.id)) !== JSON.stringify(guideSections.map(s => s.id));
 
+  const content = (
+    <div className="space-y-6">
+      {/* Dashboard Sections Order */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-sm">Dashboard Sections (for new users)</h4>
+        <div className="space-y-1">
+          {localDashboardOrder.map((section, index) => (
+            <div
+              key={section}
+              className="flex items-center gap-2 p-2 rounded border bg-card"
+            >
+              <GripVertical className="h-4 w-4 text-muted-foreground" />
+              <span className="flex-1 text-sm">{DASHBOARD_SECTION_LABELS[section]}</span>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => moveDashboardSection(index, 'up')}
+                  disabled={index === 0}
+                >
+                  <ChevronUp className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => moveDashboardSection(index, 'down')}
+                  disabled={index === localDashboardOrder.length - 1}
+                >
+                  <ChevronDown className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {dashboardOrderChanged && (
+          <Button
+            size="sm"
+            onClick={() => saveDashboardOrderMutation.mutate(localDashboardOrder)}
+            disabled={saveDashboardOrderMutation.isPending}
+          >
+            Save Dashboard Order
+          </Button>
+        )}
+      </div>
+
+      {/* Guide Sections Order */}
+      {localGuideOrder.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="font-medium text-sm flex items-center gap-2">
+            <BookOpen className="h-4 w-4" />
+            Guide Sections Order
+          </h4>
+          <div className="space-y-1">
+            {localGuideOrder.map((section, index) => (
+              <div
+                key={section.id}
+                className="flex items-center gap-2 p-2 rounded border bg-card"
+              >
+                <GripVertical className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1 text-sm truncate">{section.title}</span>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => moveGuideSection(index, 'up')}
+                    disabled={index === 0}
+                  >
+                    <ChevronUp className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => moveGuideSection(index, 'down')}
+                    disabled={index === localGuideOrder.length - 1}
+                  >
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {guideOrderChanged && (
+            <Button
+              size="sm"
+              onClick={() => saveGuideOrderMutation.mutate(localGuideOrder)}
+              disabled={saveGuideOrderMutation.isPending}
+            >
+              Save Guide Order
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Preview Mode Section */}
+      <Separator />
+      <div className="space-y-3">
+        <h4 className="font-medium text-sm flex items-center gap-2">
+          <Eye className="h-4 w-4" />
+          Preview as New User
+        </h4>
+        <p className="text-sm text-muted-foreground">
+          Temporarily view the app as a new user would see it, with default settings and favorites.
+        </p>
+        {isPreviewMode ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={disablePreviewMode}
+          >
+            Exit Preview Mode
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={enablePreviewMode}
+          >
+            <Eye className="h-4 w-4 mr-2" />
+            Enter Preview Mode
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -177,131 +314,8 @@ export function DefaultOrderSettings() {
           Set the default order of Dashboard sections and Guide sections for new users
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Dashboard Sections Order */}
-        <div className="space-y-3">
-          <h4 className="font-medium text-sm">Dashboard Sections (for new users)</h4>
-          <div className="space-y-1">
-            {localDashboardOrder.map((section, index) => (
-              <div
-                key={section}
-                className="flex items-center gap-2 p-2 rounded border bg-card"
-              >
-                <GripVertical className="h-4 w-4 text-muted-foreground" />
-                <span className="flex-1 text-sm">{DASHBOARD_SECTION_LABELS[section]}</span>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={() => moveDashboardSection(index, 'up')}
-                    disabled={index === 0}
-                  >
-                    <ChevronUp className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={() => moveDashboardSection(index, 'down')}
-                    disabled={index === localDashboardOrder.length - 1}
-                  >
-                    <ChevronDown className="h-3 w-3" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-          {dashboardOrderChanged && (
-            <Button
-              size="sm"
-              onClick={() => saveDashboardOrderMutation.mutate(localDashboardOrder)}
-              disabled={saveDashboardOrderMutation.isPending}
-            >
-              Save Dashboard Order
-            </Button>
-          )}
-        </div>
-
-        {/* Guide Sections Order */}
-        {localGuideOrder.length > 0 && (
-          <div className="space-y-3">
-            <h4 className="font-medium text-sm flex items-center gap-2">
-              <BookOpen className="h-4 w-4" />
-              Guide Sections Order
-            </h4>
-            <div className="space-y-1">
-              {localGuideOrder.map((section, index) => (
-                <div
-                  key={section.id}
-                  className="flex items-center gap-2 p-2 rounded border bg-card"
-                >
-                  <GripVertical className="h-4 w-4 text-muted-foreground" />
-                  <span className="flex-1 text-sm truncate">{section.title}</span>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => moveGuideSection(index, 'up')}
-                      disabled={index === 0}
-                    >
-                      <ChevronUp className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => moveGuideSection(index, 'down')}
-                      disabled={index === localGuideOrder.length - 1}
-                    >
-                      <ChevronDown className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {guideOrderChanged && (
-              <Button
-                size="sm"
-                onClick={() => saveGuideOrderMutation.mutate(localGuideOrder)}
-                disabled={saveGuideOrderMutation.isPending}
-              >
-                Save Guide Order
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* Preview Mode Section */}
-        <Separator />
-        <div className="space-y-3">
-          <h4 className="font-medium text-sm flex items-center gap-2">
-            <Eye className="h-4 w-4" />
-            Preview as New User
-          </h4>
-          <p className="text-sm text-muted-foreground">
-            Temporarily view the app as a new user would see it, with default settings and favorites.
-          </p>
-          {isPreviewMode ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={disablePreviewMode}
-            >
-              Exit Preview Mode
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={enablePreviewMode}
-            >
-              <Eye className="h-4 w-4 mr-2" />
-              Enter Preview Mode
-            </Button>
-          )}
-        </div>
+      <CardContent>
+        {content}
       </CardContent>
     </Card>
   );

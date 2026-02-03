@@ -8,7 +8,11 @@ import { useDeviceOptions, DeviceOption } from "@/hooks/useDeviceOptions";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, X, Loader2, MapPin, Cpu, Zap } from "lucide-react";
 
-export function DeviceOptionsManager() {
+interface DeviceOptionsManagerProps {
+  embedded?: boolean;
+}
+
+export function DeviceOptionsManager({ embedded = false }: DeviceOptionsManagerProps) {
   const { locations, deviceTypes, smartSystems, loading, addOption, deleteOption } = useDeviceOptions();
   const { toast } = useToast();
   
@@ -98,11 +102,111 @@ export function DeviceOptionsManager() {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
+      <div className={embedded ? "flex items-center justify-center py-4" : undefined}>
+        {!embedded ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ) : (
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
+        )}
+      </div>
+    );
+  }
+
+  const content = (
+    <Tabs defaultValue="locations" className="w-full">
+      <TabsList className="grid w-full grid-cols-3">
+        <TabsTrigger value="locations" className="flex items-center gap-2">
+          <MapPin className="h-4 w-4" />
+          <span className="hidden sm:inline">Locations</span>
+        </TabsTrigger>
+        <TabsTrigger value="types" className="flex items-center gap-2">
+          <Zap className="h-4 w-4" />
+          <span className="hidden sm:inline">Types</span>
+        </TabsTrigger>
+        <TabsTrigger value="systems" className="flex items-center gap-2">
+          <Cpu className="h-4 w-4" />
+          <span className="hidden sm:inline">Systems</span>
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="locations" className="space-y-4 mt-4">
+        <div className="flex gap-2">
+          <Input
+            placeholder="New location name..."
+            value={newLocation}
+            onChange={(e) => setNewLocation(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleAdd('location', newLocation, setAddingLocation, () => setNewLocation(""));
+              }
+            }}
+          />
+          <Button
+            onClick={() => handleAdd('location', newLocation, setAddingLocation, () => setNewLocation(""))}
+            disabled={addingLocation}
+          >
+            {addingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          </Button>
+        </div>
+        {renderOptionsList(locations, 'location')}
+      </TabsContent>
+
+      <TabsContent value="types" className="space-y-4 mt-4">
+        <div className="flex gap-2">
+          <Input
+            placeholder="New device type..."
+            value={newType}
+            onChange={(e) => setNewType(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleAdd('device_type', newType, setAddingType, () => setNewType(""));
+              }
+            }}
+          />
+          <Button
+            onClick={() => handleAdd('device_type', newType, setAddingType, () => setNewType(""))}
+            disabled={addingType}
+          >
+            {addingType ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          </Button>
+        </div>
+        {renderOptionsList(deviceTypes, 'device_type')}
+      </TabsContent>
+
+      <TabsContent value="systems" className="space-y-4 mt-4">
+        <div className="flex gap-2">
+          <Input
+            placeholder="New smart system..."
+            value={newSystem}
+            onChange={(e) => setNewSystem(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleAdd('smart_system', newSystem, setAddingSystem, () => setNewSystem(""));
+              }
+            }}
+          />
+          <Button
+            onClick={() => handleAdd('smart_system', newSystem, setAddingSystem, () => setNewSystem(""))}
+            disabled={addingSystem}
+          >
+            {addingSystem ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          </Button>
+        </div>
+        {renderOptionsList(smartSystems, 'smart_system')}
+      </TabsContent>
+    </Tabs>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-2">
+        <h4 className="font-medium text-sm text-muted-foreground">Device Options</h4>
+        {content}
+      </div>
     );
   }
 
@@ -113,88 +217,7 @@ export function DeviceOptionsManager() {
         <CardDescription>Manage locations, device types, and smart systems for device setup</CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="locations" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="locations" className="flex items-center gap-2">
-              <MapPin className="h-4 w-4" />
-              <span className="hidden sm:inline">Locations</span>
-            </TabsTrigger>
-            <TabsTrigger value="types" className="flex items-center gap-2">
-              <Zap className="h-4 w-4" />
-              <span className="hidden sm:inline">Types</span>
-            </TabsTrigger>
-            <TabsTrigger value="systems" className="flex items-center gap-2">
-              <Cpu className="h-4 w-4" />
-              <span className="hidden sm:inline">Systems</span>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="locations" className="space-y-4 mt-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="New location name..."
-                value={newLocation}
-                onChange={(e) => setNewLocation(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleAdd('location', newLocation, setAddingLocation, () => setNewLocation(""));
-                  }
-                }}
-              />
-              <Button
-                onClick={() => handleAdd('location', newLocation, setAddingLocation, () => setNewLocation(""))}
-                disabled={addingLocation}
-              >
-                {addingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              </Button>
-            </div>
-            {renderOptionsList(locations, 'location')}
-          </TabsContent>
-
-          <TabsContent value="types" className="space-y-4 mt-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="New device type..."
-                value={newType}
-                onChange={(e) => setNewType(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleAdd('device_type', newType, setAddingType, () => setNewType(""));
-                  }
-                }}
-              />
-              <Button
-                onClick={() => handleAdd('device_type', newType, setAddingType, () => setNewType(""))}
-                disabled={addingType}
-              >
-                {addingType ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              </Button>
-            </div>
-            {renderOptionsList(deviceTypes, 'device_type')}
-          </TabsContent>
-
-          <TabsContent value="systems" className="space-y-4 mt-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="New smart system..."
-                value={newSystem}
-                onChange={(e) => setNewSystem(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleAdd('smart_system', newSystem, setAddingSystem, () => setNewSystem(""));
-                  }
-                }}
-              />
-              <Button
-                onClick={() => handleAdd('smart_system', newSystem, setAddingSystem, () => setNewSystem(""))}
-                disabled={addingSystem}
-              >
-                {addingSystem ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              </Button>
-            </div>
-            {renderOptionsList(smartSystems, 'smart_system')}
-          </TabsContent>
-        </Tabs>
+        {content}
       </CardContent>
     </Card>
   );

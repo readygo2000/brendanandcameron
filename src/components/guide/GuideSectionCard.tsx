@@ -167,12 +167,12 @@ export function GuideSectionCard({
   }
 
   return (
-    <Card className={cn(!isAdmin && isFavorite && "ring-2 ring-primary/50")}>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-1 pt-2.5 px-3">
-        <div className="flex items-start gap-1.5">
+    <Card className={cn("py-0", !isAdmin && isFavorite && "ring-2 ring-primary/50")}>
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 py-2 px-3">
+        <div className="flex items-start gap-1.5 min-w-0">
           {/* Favorite reorder controls - only for non-admin users */}
           {!isAdmin && isFavorite && (
-            <div className="flex flex-col shrink-0">
+            <div className="flex flex-col shrink-0 -my-0.5">
               <Button
                 variant="ghost"
                 size="icon"
@@ -194,7 +194,7 @@ export function GuideSectionCard({
             </div>
           )}
           
-          <CardTitle className="text-base font-bold">
+          <CardTitle className="text-base font-bold leading-snug">
             {highlightText(section.title, searchQuery)}
           </CardTitle>
         </div>
@@ -263,7 +263,7 @@ export function GuideSectionCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-2 px-3 pb-3 pt-0">
+      <CardContent className="space-y-1.5 px-3 pb-2.5 pt-0">
         {/* Render content with search highlighting */}
         {searchQuery.trim() ? (
           <div className="text-sm text-muted-foreground">
@@ -277,9 +277,8 @@ export function GuideSectionCard({
           />
         )}
 
-        {/* Show on dashboard toggle - only visible when favorited and not admin */}
         {!isAdmin && isFavorite && favorite && (
-          <div className="flex items-center gap-2 pt-1.5 border-t">
+          <div className="flex items-center gap-2 pt-1 border-t">
             <Switch
               id={`dashboard-${section.id}`}
               checked={favorite.show_on_dashboard}

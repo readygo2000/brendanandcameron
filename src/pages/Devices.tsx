@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useDeviceOptions } from "@/hooks/useDeviceOptions";
 import { useDeviceActionLogs } from "@/hooks/useDeviceActionLogs";
 import { useDeviceFavorites } from "@/hooks/useDeviceFavorites";
+import { usePreviewOnly } from "@/hooks/usePreviewOnly";
 import { useUserSettings } from "@/hooks/useUserSettings";
 import { usePagination } from "@/hooks/usePagination";
 import { PaginationControls } from "@/components/ui/pagination-controls";
@@ -86,6 +87,7 @@ export default function Devices() {
     maxFavorites, 
     currentCount 
   } = useDeviceFavorites(session?.user?.id);
+  const { isPreviewOnly } = usePreviewOnly();
   const { settings: userSettings, updateDeviceViewMode } = useUserSettings(session?.user?.id);
   
   const handleViewModeChange = (value: string) => {
@@ -395,6 +397,7 @@ export default function Devices() {
                 isAdmin={isAdmin}
                 isFavorite={isFavorite(device.id)}
                 canFavorite={canAddMore()}
+                previewOnly={isPreviewOnly}
                 onToggleFavorite={toggleFavorite}
                 onEdit={(id) => {
                   const dev = devices.find(d => d.id === id);
@@ -425,6 +428,7 @@ export default function Devices() {
                 isAdmin={isAdmin}
                 isFavorite={isFavorite(device.id)}
                 canFavorite={canAddMore()}
+                previewOnly={isPreviewOnly}
                 onToggleFavorite={toggleFavorite}
                 onEdit={(id) => {
                   const dev = devices.find(d => d.id === id);

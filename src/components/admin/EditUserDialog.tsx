@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -16,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mail, Lock, User, CalendarIcon, X, DoorOpen } from "lucide-react";
+import { Loader2, Mail, Lock, User, CalendarIcon, X, DoorOpen, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EditUserDialogProps {
@@ -31,6 +32,7 @@ interface EditUserDialogProps {
     is_google_user?: boolean;
     front_door_code?: string | null;
     front_door_code_expires_at?: string | null;
+    preview_only?: boolean;
   } | null;
   onUserUpdated: () => void;
 }
@@ -46,6 +48,7 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
   const [password, setPassword] = useState("");
   const [frontDoorCode, setFrontDoorCode] = useState("");
   const [frontDoorCodeExpires, setFrontDoorCodeExpires] = useState<Date | undefined>();
+  const [previewOnly, setPreviewOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -57,6 +60,7 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
       setPassword("");
       setFrontDoorCode(user.front_door_code || "");
       setFrontDoorCodeExpires(user.front_door_code_expires_at ? new Date(user.front_door_code_expires_at) : undefined);
+      setPreviewOnly(user.preview_only || false);
     }
   }, [user]);
 
@@ -108,6 +112,7 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
         lastName: lastName.trim(),
         frontDoorCode: frontDoorCode || null,
         frontDoorCodeExpiresAt: frontDoorCodeExpires?.toISOString() || null,
+        previewOnly: previewOnly,
       };
 
       // Only include email/password for non-Google users
@@ -291,6 +296,23 @@ export function EditUserDialog({ open, onOpenChange, user, onUserUpdated }: Edit
               </div>
             </div>
           )}
+
+          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
+            <div className="space-y-0.5">
+              <Label htmlFor="preview-only" className="flex items-center gap-2 cursor-pointer">
+                <Eye className="h-4 w-4 text-muted-foreground" />
+                Preview Only
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                User can view but cannot control devices or run automations
+              </p>
+            </div>
+            <Switch
+              id="preview-only"
+              checked={previewOnly}
+              onCheckedChange={setPreviewOnly}
+            />
+          </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

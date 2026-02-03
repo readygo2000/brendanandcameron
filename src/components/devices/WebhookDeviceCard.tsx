@@ -31,6 +31,7 @@ interface WebhookDeviceCardProps {
   isAdmin?: boolean;
   isFavorite?: boolean;
   canFavorite?: boolean;
+  previewOnly?: boolean;
   onToggleFavorite?: (deviceId: string) => Promise<{ success: boolean; error?: string }>;
   onDelete?: (deviceId: string) => void;
   onEdit?: (deviceId: string) => void;
@@ -42,6 +43,7 @@ export function WebhookDeviceCard({
   isAdmin = false, 
   isFavorite = false,
   canFavorite = true,
+  previewOnly = false,
   onToggleFavorite,
   onDelete, 
   onEdit, 
@@ -56,6 +58,15 @@ export function WebhookDeviceCard({
   const deviceType = device.device_type || "Switch";
 
   const triggerWebhook = async (url: string, action: string) => {
+    if (previewOnly) {
+      toast({
+        title: "Preview Only",
+        description: "You can view but not control devices in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!url) {
       toast({
         title: "No Webhook",

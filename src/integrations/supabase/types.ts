@@ -276,6 +276,7 @@ export type Database = {
           id: string
           last_name: string | null
           pin: string | null
+          preview_only: boolean
           updated_at: string
           user_id: string | null
         }
@@ -291,6 +292,7 @@ export type Database = {
           id?: string
           last_name?: string | null
           pin?: string | null
+          preview_only?: boolean
           updated_at?: string
           user_id?: string | null
         }
@@ -306,6 +308,7 @@ export type Database = {
           id?: string
           last_name?: string | null
           pin?: string | null
+          preview_only?: boolean
           updated_at?: string
           user_id?: string | null
         }

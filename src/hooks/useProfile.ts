@@ -10,6 +10,7 @@ export interface Profile {
   avatar_url: string | null;
   approved: boolean;
   access_expires_at: string | null;
+  preview_only: boolean;
 }
 
 export function useProfile(userId: string | undefined) {
@@ -25,7 +26,7 @@ export function useProfile(userId: string | undefined) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, user_id, email, first_name, last_name, avatar_url, approved, access_expires_at')
+        .select('id, user_id, email, first_name, last_name, avatar_url, approved, access_expires_at, preview_only')
         .eq('user_id', userId)
         .maybeSingle();
 

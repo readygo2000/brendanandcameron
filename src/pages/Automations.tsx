@@ -177,23 +177,18 @@ export default function Automations() {
 
   return (
     <AppLayout>
-      <div className="space-y-6 animate-slide-up">
+      <div className="space-y-3 sm:space-y-4 animate-slide-up">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Automations</h1>
-            <p className="text-muted-foreground">
-              {isAdmin 
-                ? "Create and manage device automations" 
-                : "View device automations"}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
+            Automations
+          </h1>
+          <div className="flex items-center gap-2 shrink-0">
             {/* Schedule Calendar Popover */}
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="gap-2">
-                  <CalendarDays className="h-4 w-4" />
+                <Button variant="outline" size="sm" className="h-8 px-2 sm:px-3">
+                  <CalendarDays className="h-4 w-4 sm:mr-1" />
                   <span className="hidden sm:inline">Schedule</span>
                 </Button>
               </PopoverTrigger>
@@ -240,26 +235,26 @@ export default function Automations() {
             </Popover>
 
             {isAdmin && (
-              <Button className="gap-2" onClick={handleNewAutomation}>
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">New Automation</span>
+              <Button size="sm" className="h-8 px-2 sm:px-3" onClick={handleNewAutomation}>
+                <Plus className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">New</span>
               </Button>
             )}
           </div>
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search automations..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+              className="pl-9 h-9"
             />
           </div>
-          <div className="flex gap-3 items-center">
+          <div className="flex gap-2 items-center">
             {/* View Toggle */}
             <ToggleGroup 
               type="single" 
@@ -267,10 +262,10 @@ export default function Automations() {
               onValueChange={handleViewModeChange}
               className="border rounded-md"
             >
-              <ToggleGroupItem value="tile" aria-label="Tile view" className="h-9 px-3">
+              <ToggleGroupItem value="tile" aria-label="Tile view" className="h-8 px-2">
                 <LayoutGrid className="h-4 w-4" />
               </ToggleGroupItem>
-              <ToggleGroupItem value="list" aria-label="List view" className="h-9 px-3">
+              <ToggleGroupItem value="list" aria-label="List view" className="h-8 px-2">
                 <List className="h-4 w-4" />
               </ToggleGroupItem>
             </ToggleGroup>
@@ -278,14 +273,14 @@ export default function Automations() {
             {/* Type Filter */}
             <Popover open={typeFilterOpen} onOpenChange={setTypeFilterOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-[160px] justify-between">
-                  {selectedType ? automationTypes.find(t => t.value === selectedType)?.label : "All Types"}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                <Button variant="outline" size="sm" className="h-8 w-[120px] justify-between text-xs">
+                  {selectedType ? automationTypes.find(t => t.value === selectedType)?.label : "Type"}
+                  <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[200px] p-0">
+              <PopoverContent className="w-[160px] p-0">
                 <Command>
-                  <CommandInput placeholder="Search types..." />
+                  <CommandInput placeholder="Search..." className="h-8" />
                   <CommandList>
                     <CommandEmpty>No type found.</CommandEmpty>
                     <CommandGroup>
@@ -296,7 +291,7 @@ export default function Automations() {
                           setTypeFilterOpen(false);
                         }}
                       >
-                        <Check className={cn("mr-2 h-4 w-4", !selectedType ? "opacity-100" : "opacity-0")} />
+                        <Check className={cn("mr-2 h-3 w-3", !selectedType ? "opacity-100" : "opacity-0")} />
                         All Types
                       </CommandItem>
                       {automationTypes.map((type) => (
@@ -308,7 +303,7 @@ export default function Automations() {
                             setTypeFilterOpen(false);
                           }}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedType === type.value ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("mr-2 h-3 w-3", selectedType === type.value ? "opacity-100" : "opacity-0")} />
                           {type.label}
                         </CommandItem>
                       ))}
@@ -322,29 +317,29 @@ export default function Automations() {
 
         {/* Automation List */}
         {filteredAutomations.length === 0 ? (
-          <Card className="border-dashed border-2 bg-muted/30">
-            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-8 text-center">
               {automations.length === 0 ? (
                 <>
-                  <Zap className="h-12 w-12 text-primary/50 mb-4" />
-                  <h3 className="text-lg font-medium text-foreground">No Automations Yet</h3>
-                  <p className="text-muted-foreground max-w-sm mt-1">
+                  <Zap className="h-10 w-10 text-primary/50 mb-3" />
+                  <h3 className="font-bold">No Automations Yet</h3>
+                  <p className="text-sm text-muted-foreground max-w-sm">
                     {isAdmin 
-                      ? "Create scheduled or manual automations to control multiple devices."
-                      : "No automations have been created yet. Ask an admin to set some up."}
+                      ? "Create scheduled or manual automations to control devices."
+                      : "No automations have been created yet."}
                   </p>
                   {isAdmin && (
-                    <Button className="mt-4 gap-2" onClick={handleNewAutomation}>
-                      <Plus className="h-4 w-4" />
-                      Create Your First Automation
+                    <Button size="sm" className="mt-3" onClick={handleNewAutomation}>
+                      <Plus className="h-4 w-4 mr-1" />
+                      Create Automation
                     </Button>
                   )}
                 </>
               ) : (
                 <>
-                  <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
-                  <h3 className="text-lg font-medium text-foreground">No automations found</h3>
-                  <p className="text-muted-foreground">Try adjusting your filters</p>
+                  <Filter className="h-10 w-10 text-muted-foreground mb-3" />
+                  <h3 className="font-bold">No automations found</h3>
+                  <p className="text-sm text-muted-foreground">Try adjusting your filters</p>
                 </>
               )}
             </CardContent>
@@ -364,7 +359,7 @@ export default function Automations() {
             ))}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {pagination.paginatedItems.map((automation) => (
               <AutomationCard
                 key={automation.id}
@@ -396,6 +391,7 @@ export default function Automations() {
             onPrevPage={pagination.prevPage}
             onFirstPage={pagination.goToFirstPage}
             onLastPage={pagination.goToLastPage}
+            compact
           />
         )}
       </div>

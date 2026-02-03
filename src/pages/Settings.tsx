@@ -124,15 +124,14 @@ export default function Settings() {
 
   return (
     <AppLayout>
-      <div className="space-y-6 animate-slide-up">
+      <div className="space-y-3 sm:space-y-4 animate-slide-up">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Settings</h1>
-            <p className="text-muted-foreground">Manage your account and app preferences</p>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
+            Settings
+          </h1>
           {isAdmin && (
-            <Badge className="bg-primary/10 text-primary border-primary/20">
+            <Badge className="bg-primary/10 text-primary border-primary/20 shrink-0">
               <Shield className="h-3 w-3 mr-1" />
               Admin
             </Badge>
@@ -217,11 +216,10 @@ export default function Settings() {
 
         {/* Appearance */}
         <Card>
-          <CardHeader>
-            <CardTitle>Appearance</CardTitle>
-            <CardDescription>Customize how the app looks</CardDescription>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Appearance</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {darkMode ? (
@@ -247,11 +245,10 @@ export default function Settings() {
 
         {/* Profile Photo */}
         <Card>
-          <CardHeader>
-            <CardTitle>Profile Photo</CardTitle>
-            <CardDescription>Upload a photo to personalize your account</CardDescription>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Profile Photo</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             <AvatarUpload
               userId={session.user.id}
               currentAvatarUrl={profile?.avatar_url || null}
@@ -264,12 +261,11 @@ export default function Settings() {
 
         {/* Account Info */}
         <Card>
-          <CardHeader>
-            <CardTitle>Account</CardTitle>
-            <CardDescription>Your account information</CardDescription>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Account</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
+          <CardContent className="pt-0">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Name</span>
                 <span className="text-sm font-medium">
@@ -280,7 +276,7 @@ export default function Settings() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Email</span>
-                <span className="text-sm font-medium">{session.user.email}</span>
+                <span className="text-sm font-medium truncate max-w-[200px]">{session.user.email}</span>
               </div>
             </div>
           </CardContent>

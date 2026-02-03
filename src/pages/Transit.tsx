@@ -253,6 +253,7 @@ export default function Transit() {
             onPrevPage={pagination.prevPage}
             onFirstPage={pagination.goToFirstPage}
             onLastPage={pagination.goToLastPage}
+            compact
           />
         )}
 

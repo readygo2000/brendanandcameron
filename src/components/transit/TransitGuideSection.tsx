@@ -128,7 +128,7 @@ export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
       {guide.content && (
         <CardContent className="pt-0 pb-3">
           <div 
-            className="prose prose-sm max-w-none text-muted-foreground"
+            className="prose prose-sm max-w-none text-muted-foreground [&_a]:text-primary [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-2 [&_a]:font-medium [&_a:hover]:text-primary/80"
             dangerouslySetInnerHTML={{ __html: replaceVariables(guide.content, variableValues) }}
           />
         </CardContent>

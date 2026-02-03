@@ -288,11 +288,11 @@ export function RichTextEditor({
         ref={editorRef}
         contentEditable
         className={cn(
-          "p-3 focus:outline-none prose prose-sm max-w-none",
-          "prose-headings:font-bold prose-headings:text-foreground prose-headings:mt-2 prose-headings:mb-1",
-          "prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0",
-          "prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:pl-3 prose-blockquote:italic prose-blockquote:my-2",
-          "prose-a:text-primary prose-a:underline",
+        "p-3 focus:outline-none prose prose-sm max-w-none",
+        "prose-headings:font-bold prose-headings:text-foreground prose-headings:mt-2 prose-headings:mb-1",
+        "prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0",
+        "prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:pl-3 prose-blockquote:italic prose-blockquote:my-2",
+        "prose-a:text-primary prose-a:underline prose-a:decoration-2 prose-a:underline-offset-2 prose-a:font-medium hover:prose-a:text-primary/80",
           "[&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground [&:empty]:before:pointer-events-none"
         )}
         style={{ minHeight }}
@@ -345,7 +345,8 @@ export function RichTextContent({
         "prose-headings:font-bold prose-headings:text-foreground prose-headings:mt-2 prose-headings:mb-1",
         "prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0",
         "prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:pl-3 prose-blockquote:italic prose-blockquote:my-2",
-        "prose-a:text-primary prose-a:underline",
+        "prose-a:text-primary prose-a:underline prose-a:decoration-2 prose-a:underline-offset-2 prose-a:font-medium hover:prose-a:text-primary/80",
+        "[&_a]:text-primary [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-2 [&_a]:font-medium [&_a:hover]:text-primary/80",
         className
       )}
       dangerouslySetInnerHTML={{ __html: processedContent }}

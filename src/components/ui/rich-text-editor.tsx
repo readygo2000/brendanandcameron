@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from "react";
+import { useRef, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -27,13 +27,13 @@ interface RichTextEditorProps {
 }
 
 const ToolbarButton = ({
-  onClick,
+  onMouseDown,
   active,
   disabled,
   title,
   children,
 }: {
-  onClick: () => void;
+  onMouseDown: (e: React.MouseEvent) => void;
   active?: boolean;
   disabled?: boolean;
   title: string;
@@ -47,10 +47,7 @@ const ToolbarButton = ({
       "h-8 w-8 rounded-md",
       active && "bg-muted text-foreground"
     )}
-    onClick={(e) => {
-      e.preventDefault();
-      onClick();
-    }}
+    onMouseDown={onMouseDown}
     disabled={disabled}
     title={title}
   >
@@ -68,6 +65,7 @@ export function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const isInitialized = useRef(false);
+  const savedSelectionRef = useRef<Range | null>(null);
 
   // Set initial content only once
   useEffect(() => {
@@ -84,33 +82,50 @@ export function RichTextEditor({
     }
   }, [value]);
 
-  const execCommand = useCallback((command: string, commandValue?: string) => {
-    // Ensure focus is on the editor before executing command
-    if (editorRef.current) {
-      editorRef.current.focus();
-      
-      // For list commands, we need to ensure there's a selection or cursor position
-      const selection = window.getSelection();
-      if (selection && selection.rangeCount === 0) {
-        // If no selection, place cursor at the end
-        const range = document.createRange();
-        range.selectNodeContents(editorRef.current);
-        range.collapse(false);
-        selection.removeAllRanges();
-        selection.addRange(range);
+  // Save selection when it changes
+  const saveSelection = useCallback(() => {
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0);
+      // Only save if selection is within our editor
+      if (editorRef.current?.contains(range.commonAncestorContainer)) {
+        savedSelectionRef.current = range.cloneRange();
       }
     }
+  }, []);
+
+  // Restore saved selection
+  const restoreSelection = useCallback(() => {
+    const selection = window.getSelection();
+    if (selection && savedSelectionRef.current) {
+      selection.removeAllRanges();
+      selection.addRange(savedSelectionRef.current);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const execCommand = useCallback((command: string, commandValue?: string) => {
+    // Restore selection before executing command
+    restoreSelection();
     
+    // Execute the command
     document.execCommand(command, false, commandValue);
-    
-    // Refocus after command
-    editorRef.current?.focus();
     
     // Trigger change after command
     if (editorRef.current) {
       onChange(editorRef.current.innerHTML);
+      // Save new selection state
+      saveSelection();
     }
-  }, [onChange]);
+  }, [onChange, restoreSelection, saveSelection]);
+
+  // Handle toolbar button click - prevent default to keep focus in editor
+  const handleToolbarAction = useCallback((e: React.MouseEvent, action: () => void) => {
+    e.preventDefault();
+    e.stopPropagation();
+    action();
+  }, []);
 
   const handleInput = useCallback(() => {
     if (editorRef.current) {
@@ -124,13 +139,25 @@ export function RichTextEditor({
     document.execCommand("insertText", false, text);
   }, []);
 
+  // Track selection changes
+  const handleSelectionChange = useCallback(() => {
+    saveSelection();
+  }, [saveSelection]);
+
+  // Also save on blur
+  const handleBlur = useCallback(() => {
+    saveSelection();
+  }, [saveSelection]);
+
   const handleInsertVariable = useCallback((variable: string) => {
     if (editorRef.current) {
+      restoreSelection();
       editorRef.current.focus();
       document.execCommand("insertText", false, variable);
       onChange(editorRef.current.innerHTML);
+      saveSelection();
     }
-  }, [onChange]);
+  }, [onChange, restoreSelection, saveSelection]);
 
   const insertLink = useCallback(() => {
     const url = prompt("Enter URL:");
@@ -152,21 +179,21 @@ export function RichTextEditor({
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-0.5 p-1.5 border-b-2 border-foreground/20 bg-muted/30">
         <ToolbarButton
-          onClick={() => execCommand("bold")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("bold"))}
           active={isCommandActive("bold")}
           title="Bold (Ctrl+B)"
         >
           <Bold className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => execCommand("italic")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("italic"))}
           active={isCommandActive("italic")}
           title="Italic (Ctrl+I)"
         >
           <Italic className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => execCommand("underline")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("underline"))}
           active={isCommandActive("underline")}
           title="Underline (Ctrl+U)"
         >
@@ -176,13 +203,13 @@ export function RichTextEditor({
         <Separator orientation="vertical" className="h-6 mx-1" />
 
         <ToolbarButton
-          onClick={() => execCommand("formatBlock", "h2")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("formatBlock", "h2"))}
           title="Heading"
         >
           <Heading2 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => execCommand("formatBlock", "blockquote")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("formatBlock", "blockquote"))}
           title="Quote"
         >
           <Quote className="h-4 w-4" />
@@ -191,14 +218,14 @@ export function RichTextEditor({
         <Separator orientation="vertical" className="h-6 mx-1" />
 
         <ToolbarButton
-          onClick={() => execCommand("insertUnorderedList")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("insertUnorderedList"))}
           active={isCommandActive("insertUnorderedList")}
           title="Bullet List"
         >
           <List className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => execCommand("insertOrderedList")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("insertOrderedList"))}
           active={isCommandActive("insertOrderedList")}
           title="Numbered List"
         >
@@ -207,22 +234,22 @@ export function RichTextEditor({
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
-        <ToolbarButton onClick={insertLink} title="Insert Link">
+        <ToolbarButton onMouseDown={(e) => handleToolbarAction(e, insertLink)} title="Insert Link">
           <Link className="h-4 w-4" />
         </ToolbarButton>
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
         <ToolbarButton
-          onClick={() => execCommand("removeFormat")}
+          onMouseDown={(e) => handleToolbarAction(e, () => execCommand("removeFormat"))}
           title="Remove Formatting"
         >
           <RemoveFormatting className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={() => execCommand("undo")} title="Undo">
+        <ToolbarButton onMouseDown={(e) => handleToolbarAction(e, () => execCommand("undo"))} title="Undo">
           <Undo className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={() => execCommand("redo")} title="Redo">
+        <ToolbarButton onMouseDown={(e) => handleToolbarAction(e, () => execCommand("redo"))} title="Redo">
           <Redo className="h-4 w-4" />
         </ToolbarButton>
 
@@ -249,6 +276,10 @@ export function RichTextEditor({
         style={{ minHeight }}
         onInput={handleInput}
         onPaste={handlePaste}
+        onBlur={handleBlur}
+        onSelect={handleSelectionChange}
+        onKeyUp={handleSelectionChange}
+        onMouseUp={handleSelectionChange}
         data-placeholder={placeholder}
         suppressContentEditableWarning
       />

@@ -2,3 +2,6 @@ project_id = "dewafzsobwsevgxfslhz"
 
 [functions.run-scheduled-automations]
 verify_jwt = false
+
+[functions.cta-arrivals]
+verify_jwt = false

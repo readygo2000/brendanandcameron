@@ -91,6 +91,7 @@ serve(async (req) => {
           approved: false,
           access_expires_at: accessExpiresAt || null,
           email: `pending-${pin}@placeholder.local`, // Placeholder email, will be replaced on signup
+          preview_only: previewOnly === true,
         };
         
         // Add front door code if provided

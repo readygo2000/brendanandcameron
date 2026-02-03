@@ -9,15 +9,18 @@ export interface FrontDoorCode {
 }
 
 export function useFrontDoorCode() {
-  const { user } = useAuth();
+  const { user } = useAuth(false);
 
   return useQuery({
     queryKey: ["front-door-code", user?.id],
     queryFn: async (): Promise<FrontDoorCode> => {
       if (!user?.id) {
+        console.log("[useFrontDoorCode] No user ID available");
         return { code: null, expiresAt: null, isExpired: false };
       }
 
+      console.log("[useFrontDoorCode] Fetching for user:", user.id);
+      
       const { data, error } = await supabase
         .from("profiles")
         .select("front_door_code, front_door_code_expires_at")
@@ -25,9 +28,11 @@ export function useFrontDoorCode() {
         .maybeSingle();
 
       if (error) {
-        console.error("Error fetching front door code:", error);
+        console.error("[useFrontDoorCode] Error fetching:", error);
         return { code: null, expiresAt: null, isExpired: false };
       }
+
+      console.log("[useFrontDoorCode] Data received:", data);
 
       const expiresAt = data?.front_door_code_expires_at;
       const isExpired = expiresAt ? new Date(expiresAt) < new Date() : false;
@@ -39,6 +44,6 @@ export function useFrontDoorCode() {
       };
     },
     enabled: !!user?.id,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 1 * 60 * 1000, // 1 minute (reduced from 5)
   });
 }

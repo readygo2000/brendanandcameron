@@ -3,10 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface AppSettings {
   max_device_favorites: number;
+  session_length_days: number;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
   max_device_favorites: 6,
+  session_length_days: 5,
 };
 
 export function useAppSettings() {
@@ -25,6 +27,8 @@ export function useAppSettings() {
       (data || []).forEach((item: { key: string; value: string }) => {
         if (item.key === 'max_device_favorites') {
           settingsMap.max_device_favorites = parseInt(item.value, 10) || 6;
+        } else if (item.key === 'session_length_days') {
+          settingsMap.session_length_days = parseInt(item.value, 10) || 5;
         }
       });
 

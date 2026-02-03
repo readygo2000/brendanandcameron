@@ -26,6 +26,7 @@ import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";
 import { DeviceOptionsManager } from "@/components/admin/DeviceOptionsManager";
 import { MaxFavoritesSettings } from "@/components/settings/MaxFavoritesSettings";
+import { SessionLengthSettings } from "@/components/settings/SessionLengthSettings";
 import { DefaultOrderSettings } from "@/components/admin/DefaultOrderSettings";
 import { UserActivityLogs } from "@/components/admin/UserActivityLogs";
 import { PendingApproval } from "@/components/auth/PendingApproval";
@@ -173,10 +174,13 @@ export default function Settings() {
                       <span>Device Configuration</span>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="pt-2 pb-4">
+                <AccordionContent className="pt-2 pb-4">
                     <DeviceOptionsManager embedded />
                     <div className="mt-4">
                       <MaxFavoritesSettings embedded />
+                    </div>
+                    <div className="mt-4">
+                      <SessionLengthSettings embedded />
                     </div>
                   </AccordionContent>
                 </AccordionItem>

@@ -109,10 +109,9 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
 
       toast({
         title: "User Created",
-        description: `${firstName} ${lastName} has been added. Share the welcome message with them.`,
+        description: `${firstName} ${lastName} has been added. Copy the welcome message below.`,
       });
-
-      onUserCreated();
+      // Note: onUserCreated will be called when the dialog is closed (handleClose)
     } catch (error) {
       console.error('Create user error:', error);
       toast({
@@ -135,6 +134,10 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
 
   const handleClose = () => {
     setOpen(false);
+    // Refresh the user list after dialog closes (if a user was created)
+    if (createdUser) {
+      onUserCreated();
+    }
     // Reset form after dialog closes
     setTimeout(() => {
       setFirstName("");

@@ -19,7 +19,8 @@ import {
   Trash2,
   Pencil,
   RefreshCw,
-  User
+  User,
+  Eye
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateUserDialog } from "./CreateUserDialog";
@@ -48,6 +49,9 @@ interface UserProfile {
   access_expires_at: string | null;
   roles?: string[];
   is_google_user?: boolean;
+  front_door_code?: string | null;
+  front_door_code_expires_at?: string | null;
+  preview_only?: boolean;
 }
 
 type UserStatus = 'active' | 'revoked' | 'pending';
@@ -335,6 +339,12 @@ export function UserManagement() {
                               <Badge variant="secondary">
                                 <User className="h-3 w-3 mr-1" />
                                 Guest
+                              </Badge>
+                            )}
+                            {user.preview_only && (
+                              <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400">
+                                <Eye className="h-3 w-3 mr-1" />
+                                Preview Only
                               </Badge>
                             )}
                           </div>

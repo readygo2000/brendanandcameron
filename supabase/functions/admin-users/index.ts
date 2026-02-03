@@ -57,7 +57,7 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId, newEmail, newPassword, frontDoorCode, frontDoorCodeExpiresAt } = await req.json();
+    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId, newEmail, newPassword, frontDoorCode, frontDoorCodeExpiresAt, previewOnly } = await req.json();
     console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
@@ -358,6 +358,7 @@ serve(async (req) => {
           last_name?: string;
           front_door_code?: string | null;
           front_door_code_expires_at?: string | null;
+          preview_only?: boolean;
         } = {};
         
         if (typeof firstName === 'string') {
@@ -376,6 +377,11 @@ serve(async (req) => {
             profileUpdate.front_door_code = frontDoorCode;
             profileUpdate.front_door_code_expires_at = frontDoorCodeExpiresAt || null;
           }
+        }
+        
+        // Handle preview_only toggle
+        if (typeof previewOnly === 'boolean') {
+          profileUpdate.preview_only = previewOnly;
         }
         
         if (Object.keys(profileUpdate).length > 0) {

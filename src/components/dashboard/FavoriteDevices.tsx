@@ -21,6 +21,7 @@ interface FavoriteDevicesProps {
   toggleFavorite: (deviceId: string) => Promise<{ success: boolean; error?: string }>;
   onAction: (deviceId: string, actionType: string, webhookUrl: string) => Promise<void>;
   loading: boolean;
+  previewOnly?: boolean;
   showReorderControls?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -36,6 +37,7 @@ export function FavoriteDevices({
   toggleFavorite,
   onAction,
   loading,
+  previewOnly = false,
   showReorderControls,
   onMoveUp,
   onMoveDown,
@@ -75,6 +77,7 @@ export function FavoriteDevices({
               device={device}
               isFavorite={isFavorite(device.id)}
               canFavorite={canAddMore()}
+              previewOnly={previewOnly}
               onToggleFavorite={toggleFavorite}
               onAction={onAction}
             />

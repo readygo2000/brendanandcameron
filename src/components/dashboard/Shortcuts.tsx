@@ -20,6 +20,7 @@ interface ShortcutsProps {
   devices: Device[];
   onTriggerAction: (deviceId: string, actionType: string, webhookUrl: string) => Promise<void>;
   manualAutomations: Automation[];
+  previewOnly?: boolean;
   showReorderControls?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -46,6 +47,7 @@ export function Shortcuts({
   devices, 
   onTriggerAction, 
   manualAutomations,
+  previewOnly = false,
   showReorderControls,
   onMoveUp,
   onMoveDown,
@@ -67,6 +69,15 @@ export function Shortcuts({
   };
 
   const runAutomationShortcut = async (automation: Automation, shortcutId: string) => {
+    if (previewOnly) {
+      toast({
+        title: "Preview Only",
+        description: "You can view but not run automations in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setRunningShortcut(shortcutId);
     try {
       for (const action of automation.actions) {
@@ -91,6 +102,15 @@ export function Shortcuts({
   };
 
   const runDeviceActionShortcut = async (shortcutId: string, deviceId: string, actionType: string, deviceName: string) => {
+    if (previewOnly) {
+      toast({
+        title: "Preview Only",
+        description: "You can view but not control devices in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setRunningShortcut(shortcutId);
     try {
       const webhookUrl = getWebhookForAction(deviceId, actionType);

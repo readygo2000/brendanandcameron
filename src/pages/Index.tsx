@@ -17,6 +17,7 @@ import { useGuideFavorites } from "@/hooks/useGuideFavorites";
 import { useTransitFavorites } from "@/hooks/useTransitFavorites";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { usePreviewDefaults } from "@/hooks/usePreviewDefaults";
+import { usePreviewOnly } from "@/hooks/usePreviewOnly";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
@@ -46,6 +47,7 @@ const Index = () => {
   const { logAction } = useDeviceActionLogs();
   const { automations } = useAutomations();
   const { isPreviewMode } = usePreviewMode();
+  const { isPreviewOnly } = usePreviewOnly();
   const { 
     defaultDashboardOrder,
     defaultGuideFavorites,
@@ -147,6 +149,16 @@ const Index = () => {
   };
 
   const handleWebhookAction = async (deviceId: string, actionType: string, webhookUrl: string) => {
+    // Block actions if user is in preview only mode
+    if (isPreviewOnly) {
+      toast({
+        title: "Preview Only",
+        description: "You can view but not control devices in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       // Fire the webhook
       await fetch(webhookUrl, { method: 'GET', mode: 'no-cors' });
@@ -170,6 +182,16 @@ const Index = () => {
   };
 
   const handleRepeatAction = async (deviceId: string, actionType: string) => {
+    // Block actions if user is in preview only mode
+    if (isPreviewOnly) {
+      toast({
+        title: "Preview Only",
+        description: "You can view but not control devices in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const device = devices.find(d => d.id === deviceId);
     if (!device) return;
 
@@ -232,6 +254,7 @@ const Index = () => {
             toggleFavorite={toggleFavorite}
             onAction={handleWebhookAction}
             loading={favoritesLoading}
+            previewOnly={isPreviewOnly}
             showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
@@ -246,6 +269,7 @@ const Index = () => {
             devices={devices}
             onTriggerAction={handleWebhookAction}
             manualAutomations={isPreviewMode ? [] : manualAutomations}
+            previewOnly={isPreviewOnly}
             showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}

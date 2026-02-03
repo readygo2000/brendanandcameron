@@ -3,14 +3,15 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type DeviceViewMode = "tile" | "list";
 
-export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites";
+export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites" | "transit_favorites";
 
 const DEFAULT_SECTION_ORDER: DashboardSection[] = [
   "favorites",
   "quick_actions", 
   "recent_actions",
   "upcoming_automations",
-  "guide_favorites"
+  "guide_favorites",
+  "transit_favorites"
 ];
 
 interface UserSettings {

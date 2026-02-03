@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Bus, 
+  Train, 
+  Star, 
+  MapPin, 
+  Clock, 
+  ExternalLink, 
+  Calendar,
+  RefreshCw,
+  AlertTriangle,
+  Edit,
+  Trash2
+} from "lucide-react";
+import { TransitStop, useTransitArrivals, TransitArrival } from "@/hooks/useTransitStops";
+import { cn } from "@/lib/utils";
+
+interface TransitStopCardProps {
+  stop: TransitStop;
+  isFavorite: boolean;
+  canAddFavorite: boolean;
+  onToggleFavorite: () => void;
+  isAdmin: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  compact?: boolean;
+}
+
+export function TransitStopCard({
+  stop,
+  isFavorite,
+  canAddFavorite,
+  onToggleFavorite,
+  isAdmin,
+  onEdit,
+  onDelete,
+  compact = false,
+}: TransitStopCardProps) {
+  const { data, isLoading, refetch, isFetching } = useTransitArrivals(stop);
+  const arrivals = data?.arrivals || [];
+
+  const TransitIcon = stop.transit_type === 'bus' ? Bus : Train;
+
+  const formatMinutes = (minutes: number | string) => {
+    if (minutes === 'Due' || minutes === 0) return 'Due';
+    return `${minutes} min`;
+  };
+
+  const getArrivalColor = (arrival: TransitArrival) => {
+    if (arrival.isApproaching) return 'text-primary font-bold';
+    if (arrival.isDelayed) return 'text-destructive';
+    return 'text-foreground';
+  };
+
+  return (
+    <Card className={cn("card-interactive", compact && "border-0 shadow-none")}>
+      <CardContent className={cn("p-3", compact && "p-2")}>
+        <div className="space-y-2">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded border-2 border-foreground",
+                stop.transit_type === 'bus' ? 'bg-blue-500' : 'bg-purple-500'
+              )}>
+                <TransitIcon className="h-4 w-4 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-bold text-sm truncate">{stop.name}</h3>
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="font-medium">{stop.route_id}</span>
+                  {stop.route_name && <span>· {stop.route_name}</span>}
+                  <span>· {stop.direction}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={onToggleFavorite}
+                disabled={!isFavorite && !canAddFavorite}
+              >
+                <Star className={cn(
+                  "h-4 w-4",
+                  isFavorite ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"
+                )} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => refetch()}
+                disabled={isFetching}
+              >
+                <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+              </Button>
+              {isAdmin && (
+                <>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit}>
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Arrivals */}
+          <div className="space-y-1">
+            {isLoading ? (
+              <div className="text-sm text-muted-foreground">Loading arrivals...</div>
+            ) : arrivals.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No upcoming arrivals</div>
+            ) : (
+              arrivals.map((arrival, idx) => (
+                <div key={idx} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("font-semibold min-w-[50px]", getArrivalColor(arrival))}>
+                      {formatMinutes(arrival.minutesAway)}
+                    </span>
+                    <span className="text-muted-foreground truncate">
+                      to {arrival.destination}
+                    </span>
+                    {arrival.isDelayed && (
+                      <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Footer info */}
+          <div className="flex items-center justify-between gap-2 pt-1 border-t text-xs text-muted-foreground">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                <span>{stop.walking_time_minutes} min walk</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {stop.google_maps_url && (
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" asChild>
+                  <a href={stop.google_maps_url} target="_blank" rel="noopener noreferrer">
+                    <MapPin className="h-3 w-3 mr-1" />
+                    Directions
+                  </a>
+                </Button>
+              )}
+              {stop.schedule_url && (
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" asChild>
+                  <a href={stop.schedule_url} target="_blank" rel="noopener noreferrer">
+                    <Calendar className="h-3 w-3 mr-1" />
+                    Schedule
+                  </a>
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

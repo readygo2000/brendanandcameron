@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect, useState } from "react";
+import { useRef, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -105,20 +105,37 @@ export function RichTextEditor({
     return false;
   }, []);
 
+  const ensureSelection = useCallback(() => {
+    // If we have a previously saved selection, use it.
+    if (restoreSelection()) return;
+
+    // Otherwise, create a caret at the end of the editor.
+    const el = editorRef.current;
+    if (!el) return;
+
+    el.focus();
+    const selection = window.getSelection();
+    if (!selection) return;
+
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    savedSelectionRef.current = range.cloneRange();
+  }, [restoreSelection]);
+
   const execCommand = useCallback((command: string, commandValue?: string) => {
-    // Restore selection before executing command
-    restoreSelection();
-    
-    // Execute the command
+    // Ensure we have a valid selection/caret inside the editor.
+    ensureSelection();
+
     document.execCommand(command, false, commandValue);
-    
-    // Trigger change after command
+
     if (editorRef.current) {
       onChange(editorRef.current.innerHTML);
-      // Save new selection state
       saveSelection();
     }
-  }, [onChange, restoreSelection, saveSelection]);
+  }, [ensureSelection, onChange, saveSelection]);
 
   // Handle toolbar button click - prevent default to keep focus in editor
   const handleToolbarAction = useCallback((e: React.MouseEvent, action: () => void) => {
@@ -146,6 +163,11 @@ export function RichTextEditor({
 
   // Also save on blur
   const handleBlur = useCallback(() => {
+    saveSelection();
+  }, [saveSelection]);
+
+  const handleFocus = useCallback(() => {
+    // Ensure we have a selection saved as soon as the editor is focused.
     saveSelection();
   }, [saveSelection]);
 
@@ -276,6 +298,7 @@ export function RichTextEditor({
         style={{ minHeight }}
         onInput={handleInput}
         onPaste={handlePaste}
+        onFocus={handleFocus}
         onBlur={handleBlur}
         onSelect={handleSelectionChange}
         onKeyUp={handleSelectionChange}

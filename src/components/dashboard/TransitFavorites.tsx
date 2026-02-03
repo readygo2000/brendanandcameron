@@ -62,7 +62,7 @@ export function TransitFavorites({
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
     >
-      <div className="space-y-2">
+      <div className="space-y-1">
         {favoritedStops.map((stop) => (
           <TransitStopCard
             key={stop.id}

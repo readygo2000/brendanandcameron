@@ -239,7 +239,7 @@ export default function Guide() {
 
   return (
     <AppLayout>
-      <div className="space-y-3">
+      <div className="space-y-2">
         {/* Header + Search */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
@@ -308,7 +308,7 @@ export default function Guide() {
         )}
 
         {/* Guide Sections */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           {filteredSections.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-8 text-center">

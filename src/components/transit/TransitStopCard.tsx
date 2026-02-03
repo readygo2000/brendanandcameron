@@ -46,7 +46,7 @@ export function TransitStopCard({
 
   const formatMinutes = (minutes: number | string) => {
     if (minutes === 'Due' || minutes === 0) return 'Due';
-    return `${minutes} min`;
+    return `${minutes}m`;
   };
 
   const getArrivalColor = (arrival: TransitArrival) => {
@@ -60,7 +60,6 @@ export function TransitStopCard({
     if (stop.transit_type === 'bus') {
       return 'bg-yellow-500';
     }
-    // For rail, match the CTA L line color
     const routeLower = stop.route_id.toLowerCase();
     switch (routeLower) {
       case 'red': return 'bg-red-600';
@@ -75,9 +74,65 @@ export function TransitStopCard({
     }
   };
 
+  // Compact layout for dashboard - single row with inline arrivals
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2 py-1.5 px-2 rounded border border-border bg-card hover:bg-muted/50 transition-colors">
+        {/* Icon */}
+        <div className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-foreground",
+          getIconBgColor()
+        )}>
+          <TransitIcon className="h-3 w-3 text-white" />
+        </div>
+        
+        {/* Stop info */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-xs truncate">{stop.name}</span>
+            <span className="text-[10px] text-muted-foreground">· {stop.direction}</span>
+          </div>
+        </div>
+
+        {/* Arrivals inline */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isLoading ? (
+            <span className="text-xs text-muted-foreground">...</span>
+          ) : arrivals.length === 0 ? (
+            <span className="text-xs text-muted-foreground">No arrivals</span>
+          ) : (
+            arrivals.slice(0, 3).map((arrival, idx) => (
+              <span 
+                key={idx} 
+                className={cn(
+                  "text-xs font-medium px-1.5 py-0.5 rounded bg-muted",
+                  getArrivalColor(arrival)
+                )}
+              >
+                {formatMinutes(arrival.minutesAway)}
+              </span>
+            ))
+          )}
+        </div>
+
+        {/* Refresh */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6 shrink-0"
+          onClick={() => refetch()}
+          disabled={isFetching}
+        >
+          <RefreshCw className={cn("h-3 w-3", isFetching && "animate-spin")} />
+        </Button>
+      </div>
+    );
+  }
+
+  // Full layout for Transit page
   return (
-    <Card className={cn("card-interactive", compact && "border-0 shadow-none")}>
-      <CardContent className={cn("p-3", compact && "p-2")}>
+    <Card className="card-interactive">
+      <CardContent className="p-3">
         <div className="space-y-2">
           {/* Header */}
           <div className="flex items-start justify-between gap-2">

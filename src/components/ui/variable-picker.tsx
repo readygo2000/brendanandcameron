@@ -21,6 +21,11 @@ export const CONTENT_VARIABLES: VariableDefinition[] = [
     label: "Front Door Code",
     description: "The current user's front door code (4 digits)",
   },
+  {
+    key: "{{front_door_code_expires}}",
+    label: "Code Expiration Date",
+    description: "When the front door code expires (formatted date)",
+  },
 ];
 
 interface VariablePickerProps {

@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,8 +51,18 @@ export default function Automations() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAutomation, setEditingAutomation] = useState<Automation | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedType, setSelectedType] = useState<string>("");
+  const [selectedType, setSelectedType] = useState<string>(() => {
+    return searchParams.get("filter") || "";
+  });
+
+  // Clear filter param from URL after reading it
+  useEffect(() => {
+    if (searchParams.has("filter")) {
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
   const [typeFilterOpen, setTypeFilterOpen] = useState(false);
   const [expandedAutomationId, setExpandedAutomationId] = useState<string | null>(null);
   const [calendarDate, setCalendarDate] = useState<Date | undefined>(new Date());

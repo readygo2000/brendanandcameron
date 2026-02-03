@@ -19,22 +19,23 @@ export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
 
-  // Format expiration date for display
-  const formatExpirationDate = (dateStr: string | null) => {
-    if (!dateStr) return "";
+  // Format expiration message for display
+  const formatExpirationMessage = (dateStr: string | null) => {
+    if (!dateStr) return "This code does not expire.";
     const date = new Date(dateStr);
-    return date.toLocaleDateString(undefined, { 
+    const formattedDate = date.toLocaleDateString(undefined, { 
       weekday: 'short', 
       month: 'short', 
       day: 'numeric',
       year: 'numeric'
     });
+    return `This code expires on ${formattedDate}.`;
   };
 
   // Variable values for substitution
   const variableValues = {
     front_door_code: frontDoorCode?.code || "",
-    front_door_code_expires: formatExpirationDate(frontDoorCode?.expiresAt ?? null),
+    front_door_code_expires: formatExpirationMessage(frontDoorCode?.expiresAt ?? null),
   };
 
   const startEditing = () => {

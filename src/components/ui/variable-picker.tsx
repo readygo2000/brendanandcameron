@@ -23,8 +23,8 @@ export const CONTENT_VARIABLES: VariableDefinition[] = [
   },
   {
     key: "{{front_door_code_expires}}",
-    label: "Code Expiration Date",
-    description: "When the front door code expires (formatted date)",
+    label: "Code Expiration",
+    description: "Shows expiration date or 'does not expire' message",
   },
 ];
 

@@ -174,9 +174,13 @@ serve(async (req) => {
       } else if (data.ctatt?.eta) {
         const etas: TrainEta[] = Array.isArray(data.ctatt.eta) ? data.ctatt.eta : [data.ctatt.eta];
         
+        // Get current time in Chicago timezone
+        const chicagoNow = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
+        const nowDate = new Date(chicagoNow);
+        
         arrivals = etas.slice(0, 3).map(eta => {
           // Calculate minutes away from arrT timestamp
-          // Format: yyyyMMdd HH:mm:ss
+          // Format: yyyyMMdd HH:mm:ss (in Chicago timezone)
           const arrTime = eta.arrT;
           const year = parseInt(arrTime.substring(0, 4));
           const month = parseInt(arrTime.substring(4, 6)) - 1;
@@ -185,11 +189,12 @@ serve(async (req) => {
           const minute = parseInt(arrTime.substring(12, 14));
           const second = parseInt(arrTime.substring(15, 17));
           
+          // Create date object - both arrivalDate and nowDate are now in Chicago time
           const arrivalDate = new Date(year, month, day, hour, minute, second);
-          const now = new Date();
-          // CTA times are in Chicago timezone, adjust for comparison
-          const diffMs = arrivalDate.getTime() - now.getTime();
+          const diffMs = arrivalDate.getTime() - nowDate.getTime();
           const diffMins = Math.round(diffMs / 60000);
+
+          console.log(`Train ${eta.rn}: arrT=${eta.arrT}, isApp=${eta.isApp}, calculated mins=${diffMins}`);
 
           return {
             arrivalTime: eta.arrT,

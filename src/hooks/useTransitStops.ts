@@ -16,6 +16,7 @@ export interface TransitStop {
   google_maps_url: string | null;
   schedule_url: string | null;
   sort_order: number;
+  default_for_new_users: boolean;
   created_at: string;
   updated_at: string;
 }

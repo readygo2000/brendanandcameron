@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -40,6 +42,7 @@ const formSchema = z.object({
   walking_time_minutes: z.coerce.number().min(0).max(60),
   google_maps_url: z.string().url().optional().or(z.literal("")),
   schedule_url: z.string().url().optional().or(z.literal("")),
+  default_for_new_users: z.boolean().default(false),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -47,8 +50,8 @@ type FormValues = z.infer<typeof formSchema>;
 interface AddTransitStopDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'>) => void;
-  editingStop?: TransitStop | null;
+  onSubmit: (values: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'> & { default_for_new_users: boolean }) => void;
+  editingStop?: (TransitStop & { default_for_new_users?: boolean }) | null;
   isPending?: boolean;
 }
 
@@ -72,6 +75,7 @@ export function AddTransitStopDialog({
       walking_time_minutes: 5,
       google_maps_url: "",
       schedule_url: "",
+      default_for_new_users: false,
     },
   });
 
@@ -90,6 +94,7 @@ export function AddTransitStopDialog({
           walking_time_minutes: editingStop.walking_time_minutes,
           google_maps_url: editingStop.google_maps_url || "",
           schedule_url: editingStop.schedule_url || "",
+          default_for_new_users: editingStop.default_for_new_users || false,
         });
       } else {
         form.reset({
@@ -103,6 +108,7 @@ export function AddTransitStopDialog({
           walking_time_minutes: 5,
           google_maps_url: "",
           schedule_url: "",
+          default_for_new_users: false,
         });
       }
     }
@@ -120,6 +126,7 @@ export function AddTransitStopDialog({
       destination: values.destination || null,
       google_maps_url: values.google_maps_url || null,
       schedule_url: values.schedule_url || null,
+      default_for_new_users: values.default_for_new_users,
     });
     form.reset();
   };
@@ -302,6 +309,24 @@ export function AddTransitStopDialog({
                     <Input placeholder="https://www.transitchicago.com/..." {...field} />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="default_for_new_users"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <Label className="text-sm cursor-pointer">
+                    Default favorite for new users
+                  </Label>
                 </FormItem>
               )}
             />

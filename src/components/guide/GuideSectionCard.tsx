@@ -23,6 +23,7 @@ interface GuideSection {
   title: string;
   content: string;
   sort_order: number;
+  default_for_new_users: boolean;
 }
 
 interface GuideSectionCardProps {
@@ -34,12 +35,14 @@ interface GuideSectionCardProps {
   isEditing: boolean;
   editTitle: string;
   editContent: string;
+  editDefaultForNewUsers: boolean;
   searchQuery: string;
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSaveEdit: () => void;
   onSetEditTitle: (title: string) => void;
   onSetEditContent: (content: string) => void;
+  onSetEditDefaultForNewUsers: (value: boolean) => void;
   onDelete: () => void;
   onToggleFavorite: () => void;
   onToggleShowOnDashboard: () => void;
@@ -63,12 +66,14 @@ export function GuideSectionCard({
   isEditing,
   editTitle,
   editContent,
+  editDefaultForNewUsers,
   searchQuery,
   onStartEdit,
   onCancelEdit,
   onSaveEdit,
   onSetEditTitle,
   onSetEditContent,
+  onSetEditDefaultForNewUsers,
   onDelete,
   onToggleFavorite,
   onToggleShowOnDashboard,
@@ -122,6 +127,16 @@ export function GuideSectionCard({
             minHeight="180px"
             showVariables={true}
           />
+          <div className="flex items-center gap-2">
+            <Switch
+              id={`edit-default-${section.id}`}
+              checked={editDefaultForNewUsers}
+              onCheckedChange={onSetEditDefaultForNewUsers}
+            />
+            <Label htmlFor={`edit-default-${section.id}`} className="text-sm cursor-pointer">
+              Default favorite for new users
+            </Label>
+          </div>
           <div className="flex gap-2">
             <Button onClick={onSaveEdit} disabled={isPending}>
               <Save className="h-4 w-4 mr-2" />

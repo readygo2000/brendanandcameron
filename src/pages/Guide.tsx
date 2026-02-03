@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Search, Plus, Save, X, BookOpen } from "lucide-react";
 import { GuideSectionCard } from "@/components/guide/GuideSectionCard";
@@ -20,6 +22,7 @@ interface GuideSection {
   title: string;
   content: string;
   sort_order: number;
+  default_for_new_users: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -37,6 +40,8 @@ export default function Guide() {
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
+  const [newDefaultForNewUsers, setNewDefaultForNewUsers] = useState(false);
+  const [editDefaultForNewUsers, setEditDefaultForNewUsers] = useState(false);
 
   const {
     favorites,
@@ -103,11 +108,11 @@ export default function Guide() {
   // Pagination
   const pagination = usePagination(filteredSections, { initialPageSize: 5, pageSizeOptions: [5, 10, 20] });
   const addMutation = useMutation({
-    mutationFn: async ({ title, content }: { title: string; content: string }) => {
+    mutationFn: async ({ title, content, default_for_new_users }: { title: string; content: string; default_for_new_users: boolean }) => {
       const maxOrder = sections.reduce((max, s) => Math.max(max, s.sort_order), -1);
       const { error } = await supabase
         .from('guide_sections')
-        .insert({ title, content, sort_order: maxOrder + 1 });
+        .insert({ title, content, sort_order: maxOrder + 1, default_for_new_users });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -115,6 +120,7 @@ export default function Guide() {
       setIsAdding(false);
       setNewTitle("");
       setNewContent("");
+      setNewDefaultForNewUsers(false);
       toast({ title: "Section added", description: "Guide section has been created." });
     },
     onError: (error) => {
@@ -124,10 +130,10 @@ export default function Guide() {
 
   // Update mutation
   const updateMutation = useMutation({
-    mutationFn: async ({ id, title, content }: { id: string; title: string; content: string }) => {
+    mutationFn: async ({ id, title, content, default_for_new_users }: { id: string; title: string; content: string; default_for_new_users: boolean }) => {
       const { error } = await supabase
         .from('guide_sections')
-        .update({ title, content })
+        .update({ title, content, default_for_new_users })
         .eq('id', id);
       if (error) throw error;
     },
@@ -197,22 +203,24 @@ export default function Guide() {
     setEditingId(section.id);
     setEditTitle(section.title);
     setEditContent(section.content);
+    setEditDefaultForNewUsers(section.default_for_new_users);
   };
 
   const cancelEditing = () => {
     setEditingId(null);
     setEditTitle("");
     setEditContent("");
+    setEditDefaultForNewUsers(false);
   };
 
   const saveEdit = () => {
     if (!editingId || !editTitle.trim() || !editContent.trim()) return;
-    updateMutation.mutate({ id: editingId, title: editTitle, content: editContent });
+    updateMutation.mutate({ id: editingId, title: editTitle, content: editContent, default_for_new_users: editDefaultForNewUsers });
   };
 
   const handleAdd = () => {
     if (!newTitle.trim() || !newContent.trim()) return;
-    addMutation.mutate({ title: newTitle, content: newContent });
+    addMutation.mutate({ title: newTitle, content: newContent, default_for_new_users: newDefaultForNewUsers });
   };
 
   const getFavoritePosition = (sectionId: string): number => {
@@ -275,12 +283,22 @@ export default function Guide() {
                 placeholder="Write your guide content here..."
                 minHeight="180px"
               />
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="new-default-for-new-users"
+                  checked={newDefaultForNewUsers}
+                  onCheckedChange={setNewDefaultForNewUsers}
+                />
+                <Label htmlFor="new-default-for-new-users" className="text-sm cursor-pointer">
+                  Default favorite for new users
+                </Label>
+              </div>
               <div className="flex gap-2">
                 <Button onClick={handleAdd} disabled={addMutation.isPending}>
                   <Save className="h-4 w-4 mr-2" />
                   Save
                 </Button>
-                <Button variant="outline" onClick={() => { setIsAdding(false); setNewTitle(""); setNewContent(""); }}>
+                <Button variant="outline" onClick={() => { setIsAdding(false); setNewTitle(""); setNewContent(""); setNewDefaultForNewUsers(false); }}>
                   <X className="h-4 w-4 mr-2" />
                   Cancel
                 </Button>
@@ -328,12 +346,14 @@ export default function Guide() {
                     isEditing={editingId === section.id}
                     editTitle={editTitle}
                     editContent={editContent}
+                    editDefaultForNewUsers={editDefaultForNewUsers}
                     searchQuery={searchQuery}
                     onStartEdit={() => startEditing(section)}
                     onCancelEdit={cancelEditing}
                     onSaveEdit={saveEdit}
                     onSetEditTitle={setEditTitle}
                     onSetEditContent={setEditContent}
+                    onSetEditDefaultForNewUsers={setEditDefaultForNewUsers}
                     onDelete={() => deleteMutation.mutate(section.id)}
                     onToggleFavorite={() => toggleFavorite(section.id)}
                     onToggleShowOnDashboard={() => toggleShowOnDashboard(section.id)}

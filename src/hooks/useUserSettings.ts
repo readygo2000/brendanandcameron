@@ -6,12 +6,12 @@ export type DeviceViewMode = "tile" | "list";
 export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites" | "transit_favorites";
 
 const DEFAULT_SECTION_ORDER: DashboardSection[] = [
-  "favorites",
-  "quick_actions", 
-  "recent_actions",
-  "upcoming_automations",
   "guide_favorites",
-  "transit_favorites"
+  "quick_actions",
+  "transit_favorites",
+  "favorites",
+  "recent_actions",
+  "upcoming_automations"
 ];
 
 interface UserSettings {

@@ -204,6 +204,7 @@ export type Database = {
         Row: {
           content: string
           created_at: string
+          default_for_new_users: boolean
           id: string
           sort_order: number
           title: string
@@ -212,6 +213,7 @@ export type Database = {
         Insert: {
           content: string
           created_at?: string
+          default_for_new_users?: boolean
           id?: string
           sort_order?: number
           title: string
@@ -220,6 +222,7 @@ export type Database = {
         Update: {
           content?: string
           created_at?: string
+          default_for_new_users?: boolean
           id?: string
           sort_order?: number
           title?: string
@@ -336,6 +339,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          default_for_new_users: boolean
           destination: string | null
           direction: string
           google_maps_url: string | null
@@ -353,6 +357,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          default_for_new_users?: boolean
           destination?: string | null
           direction: string
           google_maps_url?: string | null
@@ -370,6 +375,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          default_for_new_users?: boolean
           destination?: string | null
           direction?: string
           google_maps_url?: string | null
@@ -605,7 +611,15 @@ export type Database = {
       is_access_valid: { Args: { _user_id: string }; Returns: boolean }
       is_user_approved: { Args: { _user_id: string }; Returns: boolean }
       lookup_pin: { Args: { _pin: string }; Returns: Json }
+      push_default_guide_favorites_to_user: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       push_default_shortcuts_to_user: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
+      push_default_transit_favorites_to_user: {
         Args: { _user_id: string }
         Returns: undefined
       }

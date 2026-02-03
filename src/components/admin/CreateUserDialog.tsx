@@ -35,6 +35,8 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
   const [lastName, setLastName] = useState("");
   const [pin, setPin] = useState("");
   const [endDate, setEndDate] = useState<Date | undefined>();
+  const [frontDoorCode, setFrontDoorCode] = useState("");
+  const [frontDoorCodeExpires, setFrontDoorCodeExpires] = useState<Date | undefined>();
   const [loading, setLoading] = useState(false);
   const [createdUser, setCreatedUser] = useState<{
     firstName: string;
@@ -83,6 +85,8 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
           lastName: lastName.trim(),
           pin,
           accessExpiresAt: endDate?.toISOString() || null,
+          frontDoorCode: frontDoorCode || null,
+          frontDoorCodeExpiresAt: frontDoorCodeExpires?.toISOString() || null,
         },
         headers,
       });
@@ -135,6 +139,8 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
       setLastName("");
       setPin("");
       setEndDate(undefined);
+      setFrontDoorCode("");
+      setFrontDoorCodeExpires(undefined);
       setCreatedUser(null);
       setCopied(false);
     }, 200);
@@ -274,6 +280,63 @@ export function CreateUserDialog({ onUserCreated }: CreateUserDialogProps) {
                 )}
               </div>
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="frontDoorCode">Front Door Code (Optional)</Label>
+              <Input
+                id="frontDoorCode"
+                value={frontDoorCode}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setFrontDoorCode(value);
+                }}
+                placeholder="1234"
+                maxLength={4}
+                className="font-mono text-lg tracking-widest"
+              />
+              <p className="text-xs text-muted-foreground">4-digit code for the front door</p>
+            </div>
+
+            {frontDoorCode && (
+              <div className="space-y-2">
+                <Label>Front Door Code Expiration (Optional)</Label>
+                <div className="flex gap-2">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          "flex-1 justify-start text-left font-normal",
+                          !frontDoorCodeExpires && "text-muted-foreground"
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {frontDoorCodeExpires ? format(frontDoorCodeExpires, "PPP") : "No expiration"}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={frontDoorCodeExpires}
+                        onSelect={setFrontDoorCodeExpires}
+                        disabled={(date) => date < new Date()}
+                        initialFocus
+                        className="pointer-events-auto"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {frontDoorCodeExpires && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setFrontDoorCodeExpires(undefined)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <Button
               onClick={handleCreate}

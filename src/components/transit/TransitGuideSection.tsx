@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Edit, Save, X, Info } from "lucide-react";
 import { useTransitGuide } from "@/hooks/useTransitGuide";
+import { useFrontDoorCode } from "@/hooks/useFrontDoorCode";
+import { replaceVariables } from "@/components/ui/variable-picker";
 
 interface TransitGuideSectionProps {
   isAdmin: boolean;
@@ -12,9 +14,15 @@ interface TransitGuideSectionProps {
 
 export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
   const { guide, isLoading, updateGuide } = useTransitGuide();
+  const { data: frontDoorCode } = useFrontDoorCode();
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
+
+  // Variable values for substitution
+  const variableValues = {
+    front_door_code: frontDoorCode?.code || "",
+  };
 
   const startEditing = () => {
     if (guide) {
@@ -70,6 +78,7 @@ export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
             onChange={setEditContent}
             placeholder="Write transit information here..."
             minHeight="120px"
+            showVariables={true}
           />
           <div className="flex gap-2">
             <Button onClick={saveEdit} disabled={updateGuide.isPending}>
@@ -106,7 +115,7 @@ export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
         <CardContent className="pt-0 pb-3">
           <div 
             className="prose prose-sm max-w-none text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: guide.content }}
+            dangerouslySetInnerHTML={{ __html: replaceVariables(guide.content, variableValues) }}
           />
         </CardContent>
       )}

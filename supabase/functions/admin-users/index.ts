@@ -57,7 +57,7 @@ serve(async (req) => {
       throw new Error('Not authorized - admin access required');
     }
 
-    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId, newEmail, newPassword } = await req.json();
+    const { action, userId, approved, accessExpiresAt, firstName, lastName, pin, profileId, newEmail, newPassword, frontDoorCode, frontDoorCodeExpiresAt } = await req.json();
     console.log('Admin action:', action, 'userId:', userId, 'approved:', approved, 'accessExpiresAt:', accessExpiresAt);
 
     switch (action) {
@@ -84,16 +84,24 @@ serve(async (req) => {
         }
         
         // Create the pending profile (no user_id or email yet)
+        const insertData: Record<string, unknown> = {
+          first_name: firstName,
+          last_name: lastName,
+          pin: pin,
+          approved: false,
+          access_expires_at: accessExpiresAt || null,
+          email: `pending-${pin}@placeholder.local`, // Placeholder email, will be replaced on signup
+        };
+        
+        // Add front door code if provided
+        if (frontDoorCode && /^\d{4}$/.test(frontDoorCode)) {
+          insertData.front_door_code = frontDoorCode;
+          insertData.front_door_code_expires_at = frontDoorCodeExpiresAt || null;
+        }
+        
         const { error: insertError } = await supabaseAdmin
           .from('profiles')
-          .insert({
-            first_name: firstName,
-            last_name: lastName,
-            pin: pin,
-            approved: false,
-            access_expires_at: accessExpiresAt || null,
-            email: `pending-${pin}@placeholder.local`, // Placeholder email, will be replaced on signup
-          });
+          .insert(insertData);
         
         if (insertError) throw insertError;
         
@@ -344,13 +352,30 @@ serve(async (req) => {
         // Update user profile and optionally auth credentials
         if (!profileId) throw new Error('profileId is required');
         
-        // Update profile first/last name
-        const profileUpdate: { first_name?: string; last_name?: string } = {};
+        // Update profile first/last name and front door code
+        const profileUpdate: { 
+          first_name?: string; 
+          last_name?: string;
+          front_door_code?: string | null;
+          front_door_code_expires_at?: string | null;
+        } = {};
+        
         if (typeof firstName === 'string') {
           profileUpdate.first_name = firstName.trim().slice(0, 100);
         }
         if (typeof lastName === 'string') {
           profileUpdate.last_name = lastName.trim().slice(0, 100);
+        }
+        
+        // Handle front door code - can be set, updated, or cleared
+        if (frontDoorCode !== undefined) {
+          if (frontDoorCode === null || frontDoorCode === '') {
+            profileUpdate.front_door_code = null;
+            profileUpdate.front_door_code_expires_at = null;
+          } else if (/^\d{4}$/.test(frontDoorCode)) {
+            profileUpdate.front_door_code = frontDoorCode;
+            profileUpdate.front_door_code_expires_at = frontDoorCodeExpiresAt || null;
+          }
         }
         
         if (Object.keys(profileUpdate).length > 0) {

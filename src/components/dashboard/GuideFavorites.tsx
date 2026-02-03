@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { GuideFavorite } from "@/hooks/useGuideFavorites";
+import { useFrontDoorCode } from "@/hooks/useFrontDoorCode";
+import { replaceVariables } from "@/components/ui/variable-picker";
 
 interface GuideFavoritesProps {
   dashboardFavorites: GuideFavorite[];
@@ -30,6 +32,12 @@ export function GuideFavorites({
   canMoveDown,
 }: GuideFavoritesProps) {
   const navigate = useNavigate();
+  const { data: frontDoorCode } = useFrontDoorCode();
+
+  // Variable values for substitution
+  const variableValues = {
+    front_door_code: frontDoorCode?.code || "",
+  };
 
   // Fetch guide sections data
   const { data: sections = [] } = useQuery({
@@ -53,8 +61,12 @@ export function GuideFavorites({
   }
 
   const getPreviewText = (content: string) => {
+    // Strip HTML tags first
+    const strippedContent = content.replace(/<[^>]+>/g, '');
+    // Replace variables
+    const processedContent = replaceVariables(strippedContent, variableValues);
     // Get first 3 lines or first 150 characters
-    const lines = content.split('\n').filter(line => line.trim()).slice(0, 3);
+    const lines = processedContent.split('\n').filter(line => line.trim()).slice(0, 3);
     const preview = lines.join('\n');
     return preview.length > 150 ? preview.substring(0, 150) + '...' : preview;
   };

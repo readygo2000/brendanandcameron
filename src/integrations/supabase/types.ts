@@ -302,6 +302,84 @@ export type Database = {
         }
         Relationships: []
       }
+      transit_guide: {
+        Row: {
+          content: string
+          id: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          content?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          content?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      transit_stops: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          destination: string | null
+          direction: string
+          google_maps_url: string | null
+          id: string
+          name: string
+          route_id: string
+          route_name: string | null
+          schedule_url: string | null
+          sort_order: number
+          stop_id: string
+          transit_type: string
+          updated_at: string
+          walking_time_minutes: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          destination?: string | null
+          direction: string
+          google_maps_url?: string | null
+          id?: string
+          name: string
+          route_id: string
+          route_name?: string | null
+          schedule_url?: string | null
+          sort_order?: number
+          stop_id: string
+          transit_type: string
+          updated_at?: string
+          walking_time_minutes?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          destination?: string | null
+          direction?: string
+          google_maps_url?: string | null
+          id?: string
+          name?: string
+          route_id?: string
+          route_name?: string | null
+          schedule_url?: string | null
+          sort_order?: number
+          stop_id?: string
+          transit_type?: string
+          updated_at?: string
+          walking_time_minutes?: number
+        }
+        Relationships: []
+      }
       user_device_favorites: {
         Row: {
           created_at: string
@@ -461,6 +539,38 @@ export type Database = {
             columns: ["device_id"]
             isOneToOne: false
             referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_transit_favorites: {
+        Row: {
+          created_at: string
+          id: string
+          sort_order: number
+          stop_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          sort_order?: number
+          stop_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          sort_order?: number
+          stop_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_transit_favorites_stop_id_fkey"
+            columns: ["stop_id"]
+            isOneToOne: false
+            referencedRelation: "transit_stops"
             referencedColumns: ["id"]
           },
         ]

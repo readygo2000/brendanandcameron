@@ -90,12 +90,12 @@ export default function Transit() {
     pagination.goToFirstPage();
   }, [searchQuery, typeFilter]);
 
-  const handleAddStop = async (stopData: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'>) => {
+  const handleAddStop = async (stopData: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'> & { default_for_new_users: boolean }) => {
     await createStop.mutateAsync(stopData);
     setIsAddDialogOpen(false);
   };
 
-  const handleEditStop = async (stopData: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'>) => {
+  const handleEditStop = async (stopData: Omit<TransitStop, 'id' | 'created_at' | 'updated_at' | 'sort_order'> & { default_for_new_users: boolean }) => {
     if (!editingStop) return;
     await updateStop.mutateAsync({ id: editingStop.id, ...stopData });
     setEditingStop(null);

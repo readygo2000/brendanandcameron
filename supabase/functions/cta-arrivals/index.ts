@@ -174,27 +174,32 @@ serve(async (req) => {
       } else if (data.ctatt?.eta) {
         const etas: TrainEta[] = Array.isArray(data.ctatt.eta) ? data.ctatt.eta : [data.ctatt.eta];
         
-        // Get current time in Chicago timezone
-        const chicagoNow = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
-        const nowDate = new Date(chicagoNow);
-        
         arrivals = etas.slice(0, 3).map(eta => {
-          // Calculate minutes away from arrT timestamp
-          // Format: yyyyMMdd HH:mm:ss (in Chicago timezone)
-          const arrTime = eta.arrT;
-          const year = parseInt(arrTime.substring(0, 4));
-          const month = parseInt(arrTime.substring(4, 6)) - 1;
-          const day = parseInt(arrTime.substring(6, 8));
-          const hour = parseInt(arrTime.substring(9, 11));
-          const minute = parseInt(arrTime.substring(12, 14));
-          const second = parseInt(arrTime.substring(15, 17));
+          // CTA API returns prdt (prediction time) and arrT (arrival time) in Chicago local time
+          // Format: yyyy-MM-ddTHH:mm:ss
+          // We use prdt as the "now" reference since that's when CTA made the prediction
+          const prdtTime = eta.prdt; // prediction timestamp from CTA
+          const arrTime = eta.arrT;  // arrival timestamp from CTA
           
-          // Create date object - both arrivalDate and nowDate are now in Chicago time
-          const arrivalDate = new Date(year, month, day, hour, minute, second);
-          const diffMs = arrivalDate.getTime() - nowDate.getTime();
+          // Parse both timestamps (same format: yyyy-MM-ddTHH:mm:ss)
+          const parseCtaTime = (timeStr: string) => {
+            const year = parseInt(timeStr.substring(0, 4));
+            const month = parseInt(timeStr.substring(5, 7)) - 1;
+            const day = parseInt(timeStr.substring(8, 10));
+            const hour = parseInt(timeStr.substring(11, 13));
+            const minute = parseInt(timeStr.substring(14, 16));
+            const second = parseInt(timeStr.substring(17, 19));
+            return new Date(year, month, day, hour, minute, second);
+          };
+          
+          const predictionDate = parseCtaTime(prdtTime);
+          const arrivalDate = parseCtaTime(arrTime);
+          
+          // Calculate difference between arrival and prediction time
+          const diffMs = arrivalDate.getTime() - predictionDate.getTime();
           const diffMins = Math.round(diffMs / 60000);
 
-          console.log(`Train ${eta.rn}: arrT=${eta.arrT}, isApp=${eta.isApp}, calculated mins=${diffMins}`);
+          console.log(`Train ${eta.rn}: prdt=${prdtTime}, arrT=${arrTime}, isApp=${eta.isApp}, calculated mins=${diffMins}`);
 
           return {
             arrivalTime: eta.arrT,

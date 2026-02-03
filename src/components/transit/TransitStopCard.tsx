@@ -55,6 +55,26 @@ export function TransitStopCard({
     return 'text-foreground';
   };
 
+  // Get icon background color based on transit type and L line color
+  const getIconBgColor = () => {
+    if (stop.transit_type === 'bus') {
+      return 'bg-yellow-500';
+    }
+    // For rail, match the CTA L line color
+    const routeLower = stop.route_id.toLowerCase();
+    switch (routeLower) {
+      case 'red': return 'bg-red-600';
+      case 'blue': return 'bg-blue-600';
+      case 'brn': case 'brown': return 'bg-amber-700';
+      case 'g': case 'green': return 'bg-green-600';
+      case 'org': case 'orange': return 'bg-orange-500';
+      case 'pink': case 'pnk': return 'bg-pink-500';
+      case 'p': case 'purple': return 'bg-purple-600';
+      case 'y': case 'yellow': return 'bg-yellow-500';
+      default: return 'bg-purple-500';
+    }
+  };
+
   return (
     <Card className={cn("card-interactive", compact && "border-0 shadow-none")}>
       <CardContent className={cn("p-3", compact && "p-2")}>
@@ -64,7 +84,7 @@ export function TransitStopCard({
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <div className={cn(
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded border-2 border-foreground",
-                stop.transit_type === 'bus' ? 'bg-blue-500' : 'bg-purple-500'
+                getIconBgColor()
               )}>
                 <TransitIcon className="h-4 w-4 text-white" />
               </div>

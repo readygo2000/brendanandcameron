@@ -167,6 +167,7 @@ export default function Auth() {
               automations: '/automations',
               guide: '/guide',
               transit: '/transit',
+              help: '/help',
               settings: '/settings',
             };
             navigate(pathMap[landingPage] || '/');

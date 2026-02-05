@@ -5,7 +5,7 @@ export type DeviceViewMode = "tile" | "list";
 
 export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites" | "transit_favorites";
 
-export type LandingPage = "dashboard" | "devices" | "automations" | "guide" | "transit" | "settings";
+export type LandingPage = "dashboard" | "devices" | "automations" | "guide" | "transit" | "help" | "settings";
 
 const FALLBACK_SECTION_ORDER: DashboardSection[] = [
   "guide_favorites",

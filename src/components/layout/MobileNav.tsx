@@ -5,7 +5,9 @@ import {
   Wand2, 
   Settings,
   BookOpen,
-  MoreHorizontal
+  MoreHorizontal,
+  Train,
+  HelpCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -25,7 +27,8 @@ const primaryNavItems = [
 
 // Secondary nav items in more menu
 const secondaryNavItems = [
-  { path: "/transit", label: "Transit", icon: LayoutDashboard },
+  { path: "/transit", label: "Transit", icon: Train },
+  { path: "/help", label: "Help", icon: HelpCircle },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

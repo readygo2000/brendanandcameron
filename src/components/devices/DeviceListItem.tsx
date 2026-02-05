@@ -170,11 +170,11 @@ export function DeviceListItem({
       case "Switch":
       case "Light-On/Off":
         return (
-          <div className="flex gap-1">
+          <div className="flex gap-0.5 sm:gap-1">
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2"
+              className="h-6 sm:h-7 px-1.5 sm:px-2"
               onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookOn, "On"); }}
               disabled={loading === "On"}
             >
@@ -183,7 +183,7 @@ export function DeviceListItem({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2"
+              className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
               onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookOff, "Off"); }}
               disabled={loading === "Off"}
             >
@@ -193,11 +193,11 @@ export function DeviceListItem({
         );
       case "Light-Dimmable":
         return (
-          <div className="flex gap-1">
+          <div className="flex gap-0.5 sm:gap-1">
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2"
+              className="h-6 sm:h-7 px-1.5 sm:px-2"
               onClick={(e) => { e.stopPropagation(); setBrightnessValue(100); triggerWebhook(webhooks.webhook100, "On (100%)"); }}
               disabled={loading === "On (100%)"}
             >
@@ -206,7 +206,7 @@ export function DeviceListItem({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2"
+              className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
               onClick={(e) => { e.stopPropagation(); setBrightnessValue(0); triggerWebhook(webhooks.webhookOff, "Off"); }}
               disabled={loading === "Off"}
             >
@@ -219,7 +219,7 @@ export function DeviceListItem({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-2"
+            className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
             onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookClose, "Close"); }}
             disabled={loading === "Close"}
           >
@@ -231,7 +231,7 @@ export function DeviceListItem({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-2"
+            className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
             onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookRun, "Run"); }}
             disabled={loading === "Run"}
           >
@@ -278,27 +278,27 @@ export function DeviceListItem({
       <div className="border rounded-lg bg-card hover:bg-accent/50 transition-colors">
         <CollapsibleTrigger asChild disabled={!hasDimmableSlider}>
           <div className={cn(
-            "flex items-center gap-3 p-3",
+            "flex items-center gap-2 sm:gap-3 p-2 sm:p-3",
             hasDimmableSlider && "cursor-pointer"
           )}>
             {/* Icon */}
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-background">
-              <Icon className={cn("h-4 w-4", getColorClass())} />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-background">
+              <Icon className={cn("h-3.5 w-3.5 sm:h-4 sm:w-4", getColorClass())} />
             </div>
             
             {/* Info */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="font-medium text-sm text-foreground truncate">{device.name}</h3>
-                <Badge variant="outline" className="text-[10px] shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h3 className="font-medium text-xs sm:text-sm text-foreground truncate">{device.name}</h3>
+                <Badge variant="outline" className="text-[9px] sm:text-[10px] shrink-0 hidden sm:inline-flex">
                   {deviceType}
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground truncate">{device.room || "No location"}</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{device.room || "No location"}</p>
             </div>
 
             {/* Quick actions */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1">
               {renderQuickActions()}
               
               {onToggleFavorite && (
@@ -306,7 +306,7 @@ export function DeviceListItem({
                   variant="ghost"
                   size="icon"
                   className={cn(
-                    "h-7 w-7",
+                    "h-6 w-6 sm:h-7 sm:w-7",
                     isFavorite 
                       ? "text-device-lights hover:text-device-lights" 
                       : "text-muted-foreground hover:text-device-lights"
@@ -326,7 +326,7 @@ export function DeviceListItem({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  className="h-6 w-6 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground"
                   onClick={(e) => { e.stopPropagation(); onEdit(device.id); }}
                 >
                   <Pencil className="h-3 w-3" />
@@ -337,7 +337,7 @@ export function DeviceListItem({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-destructive hover:text-destructive"
+                  className="h-6 w-6 sm:h-7 sm:w-7 text-destructive hover:text-destructive"
                   onClick={(e) => { e.stopPropagation(); onDelete(device.id); }}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -346,7 +346,7 @@ export function DeviceListItem({
 
               {hasDimmableSlider && (
                 <div className="text-muted-foreground">
-                  {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  {isExpanded ? <ChevronUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <ChevronDown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                 </div>
               )}
             </div>

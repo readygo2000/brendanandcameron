@@ -511,6 +511,7 @@ export type Database = {
         Row: {
           created_at: string
           dashboard_section_order: string[]
+          default_landing_page: string
           device_view_mode: string
           id: string
           updated_at: string
@@ -519,6 +520,7 @@ export type Database = {
         Insert: {
           created_at?: string
           dashboard_section_order?: string[]
+          default_landing_page?: string
           device_view_mode?: string
           id?: string
           updated_at?: string
@@ -527,6 +529,7 @@ export type Database = {
         Update: {
           created_at?: string
           dashboard_section_order?: string[]
+          default_landing_page?: string
           device_view_mode?: string
           id?: string
           updated_at?: string

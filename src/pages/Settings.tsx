@@ -27,6 +27,7 @@ import { UserManagement } from "@/components/admin/UserManagement";
 import { DeviceOptionsManager } from "@/components/admin/DeviceOptionsManager";
 import { MaxFavoritesSettings } from "@/components/settings/MaxFavoritesSettings";
 import { SessionLengthSettings } from "@/components/settings/SessionLengthSettings";
+import { DefaultLandingPageSettings } from "@/components/settings/DefaultLandingPageSettings";
 import { DefaultOrderSettings } from "@/components/admin/DefaultOrderSettings";
 import { UserActivityLogs } from "@/components/admin/UserActivityLogs";
 import { PendingApproval } from "@/components/auth/PendingApproval";
@@ -214,12 +215,13 @@ export default function Settings() {
           </Card>
         )}
 
-        {/* Appearance */}
+        {/* Preferences */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Appearance</CardTitle>
+            <CardTitle className="text-base">Preferences</CardTitle>
           </CardHeader>
-          <CardContent className="pt-0">
+          <CardContent className="pt-0 space-y-4">
+            {/* Dark Mode */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {darkMode ? (
@@ -228,9 +230,9 @@ export default function Settings() {
                   <Sun className="h-5 w-5 text-device-lights" />
                 )}
                 <div>
-                  <Label htmlFor="dark-mode" className="font-medium">Dark Mode</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Use dark theme for easier viewing at night
+                  <Label htmlFor="dark-mode" className="font-medium text-sm">Dark Mode</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Easier viewing at night
                   </p>
                 </div>
               </div>
@@ -239,6 +241,11 @@ export default function Settings() {
                 checked={darkMode}
                 onCheckedChange={toggleDarkMode}
               />
+            </div>
+            
+            {/* Default Landing Page */}
+            <div className="border-t pt-4">
+              <DefaultLandingPageSettings userId={session?.user?.id} />
             </div>
           </CardContent>
         </Card>

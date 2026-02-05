@@ -9,9 +9,9 @@ import {
 } from "@/components/ui/select";
 import { useUserSettings } from "@/hooks/useUserSettings";
 import { useToast } from "@/hooks/use-toast";
-import { LayoutDashboard, Lightbulb, Wand2, BookOpen, Train, Settings } from "lucide-react";
+import { LayoutDashboard, Lightbulb, Wand2, BookOpen, Train, HelpCircle, Settings } from "lucide-react";
 
-export type LandingPage = "dashboard" | "devices" | "automations" | "guide" | "transit" | "settings";
+export type LandingPage = "dashboard" | "devices" | "automations" | "guide" | "transit" | "help" | "settings";
 
 const landingPageOptions: { value: LandingPage; label: string; icon: React.ReactNode }[] = [
   { value: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -19,6 +19,7 @@ const landingPageOptions: { value: LandingPage; label: string; icon: React.React
   { value: "automations", label: "Automations", icon: <Wand2 className="h-4 w-4" /> },
   { value: "guide", label: "Guide", icon: <BookOpen className="h-4 w-4" /> },
   { value: "transit", label: "Transit", icon: <Train className="h-4 w-4" /> },
+  { value: "help", label: "Help", icon: <HelpCircle className="h-4 w-4" /> },
   { value: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
 ];
 

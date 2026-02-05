@@ -11,6 +11,7 @@ import Automations from "./pages/Automations";
 import Settings from "./pages/Settings";
 import Guide from "./pages/Guide";
 import Transit from "./pages/Transit";
+import Help from "./pages/Help";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -30,6 +31,7 @@ const App = () => (
             <Route path="/settings" element={<Settings />} />
             <Route path="/guide" element={<Guide />} />
             <Route path="/transit" element={<Transit />} />
+            <Route path="/help" element={<Help />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

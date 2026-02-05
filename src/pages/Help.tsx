@@ -28,16 +28,29 @@ export default function Help() {
     setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("help-chat", {
-        body: { message: userMessage },
-      });
+      // Get current session for auth token
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
 
-      if (error) throw error;
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/help-chat`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({ message: userMessage }),
+        }
+      );
 
-      if (data?.error) {
+      const data = await response.json();
+
+      if (!response.ok) {
         toast({
           title: "Error",
-          description: data.error,
+          description: data.error || "Failed to get response",
           variant: "destructive",
         });
         return;

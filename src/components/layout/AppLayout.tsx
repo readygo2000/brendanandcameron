@@ -9,6 +9,7 @@ import {
   Home,
   BookOpen,
   Train,
+  HelpCircle,
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
@@ -37,6 +38,7 @@ const navItems = [
   { path: "/automations", label: "Automations", icon: Wand2 },
   { path: "/guide", label: "Guide", icon: BookOpen },
   { path: "/transit", label: "Transit", icon: Train },
+  { path: "/help", label: "Help", icon: HelpCircle },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

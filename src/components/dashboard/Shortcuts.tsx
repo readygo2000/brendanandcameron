@@ -170,7 +170,7 @@ export function Shortcuts({
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
     >
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 grid-cols-2 lg:grid-cols-4">
         {shortcuts.map((shortcut) => {
           const isRunning = runningShortcut === shortcut.id;
           
@@ -182,21 +182,21 @@ export function Shortcuts({
                 <Button
                   variant="outline"
                   className={cn(
-                    "w-full h-auto py-3 px-4 flex flex-col items-start gap-1",
+                    "w-full h-auto py-2 px-2 sm:py-3 sm:px-4 flex flex-col items-start gap-0.5 sm:gap-1",
                     "border-l-4 border-l-primary bg-primary/5 hover:bg-primary/10"
                   )}
                   onClick={() => runAutomationShortcut(shortcut.automation!, shortcut.id)}
                   disabled={isRunning}
                 >
-                  <div className="flex items-center gap-2 w-full">
-                    <div className="flex h-6 w-6 items-center justify-center rounded bg-primary/20">
+                  <div className="flex items-center gap-1.5 sm:gap-2 w-full">
+                    <div className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded bg-primary/20 shrink-0">
                       {isRunning ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                        <Loader2 className="h-3 w-3 animate-spin text-primary" />
                       ) : (
-                        <Layers className="h-3.5 w-3.5 text-primary" />
+                        <Layers className="h-3 w-3 text-primary" />
                       )}
                     </div>
-                    <span className="font-medium truncate flex-1 text-left">
+                    <span className="font-medium text-xs sm:text-sm truncate flex-1 text-left leading-tight">
                       {shortcut.automation.name}
                     </span>
                   </div>
@@ -208,7 +208,7 @@ export function Shortcuts({
                       />
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-[10px] sm:text-xs text-muted-foreground">
                       {shortcut.automation.actions.length} action
                     </span>
                   )}
@@ -217,13 +217,13 @@ export function Shortcuts({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-background border shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute -top-2 -right-2 h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-background border shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
                   onClick={(e) => {
                     e.stopPropagation();
                     removeShortcut(shortcut.id);
                   }}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                 </Button>
               </div>
             );
@@ -235,7 +235,7 @@ export function Shortcuts({
                 <Button
                   variant="outline"
                   className={cn(
-                    "w-full h-auto py-3 px-4 flex flex-col items-start gap-1",
+                    "w-full h-auto py-2 px-2 sm:py-3 sm:px-4 flex flex-col items-start gap-0.5 sm:gap-1",
                     "border-l-4 border-l-secondary bg-secondary/5 hover:bg-secondary/10"
                   )}
                   onClick={() => runDeviceActionShortcut(
@@ -246,19 +246,19 @@ export function Shortcuts({
                   )}
                   disabled={isRunning}
                 >
-                  <div className="flex items-center gap-2 w-full">
-                    <div className="flex h-6 w-6 items-center justify-center rounded bg-secondary/20">
+                  <div className="flex items-center gap-1.5 sm:gap-2 w-full">
+                    <div className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded bg-secondary/20 shrink-0">
                       {isRunning ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" />
+                        <Loader2 className="h-3 w-3 animate-spin text-secondary" />
                       ) : (
-                        <Power className="h-3.5 w-3.5 text-secondary" />
+                        <Power className="h-3 w-3 text-secondary" />
                       )}
                     </div>
-                    <span className="font-medium truncate flex-1 text-left">
+                    <span className="font-medium text-xs sm:text-sm truncate flex-1 text-left leading-tight">
                       {shortcut.device.name}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-[10px] sm:text-xs text-muted-foreground">
                     {getActionLabel(shortcut.action_type)}
                   </span>
                 </Button>
@@ -266,13 +266,13 @@ export function Shortcuts({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-background border shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute -top-2 -right-2 h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-background border shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
                   onClick={(e) => {
                     e.stopPropagation();
                     removeShortcut(shortcut.id);
                   }}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                 </Button>
               </div>
             );

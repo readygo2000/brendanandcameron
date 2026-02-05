@@ -151,7 +151,28 @@ export default function Auth() {
           } catch (error) {
             console.error('Failed to log login activity:', error);
           }
-          navigate("/");
+          
+          // Fetch user's preferred landing page
+          try {
+            const { data: userSettings } = await supabase
+              .from('user_settings')
+              .select('default_landing_page')
+              .eq('user_id', userId)
+              .maybeSingle();
+            
+            const landingPage = userSettings?.default_landing_page || 'dashboard';
+            const pathMap: Record<string, string> = {
+              dashboard: '/',
+              devices: '/devices',
+              automations: '/automations',
+              guide: '/guide',
+              transit: '/transit',
+              settings: '/settings',
+            };
+            navigate(pathMap[landingPage] || '/');
+          } catch {
+            navigate("/");
+          }
           return;
         }
 

@@ -5,6 +5,8 @@ export type DeviceViewMode = "tile" | "list";
 
 export type DashboardSection = "favorites" | "quick_actions" | "recent_actions" | "upcoming_automations" | "guide_favorites" | "transit_favorites";
 
+export type LandingPage = "dashboard" | "devices" | "automations" | "guide" | "transit" | "settings";
+
 const FALLBACK_SECTION_ORDER: DashboardSection[] = [
   "guide_favorites",
   "quick_actions",
@@ -17,11 +19,13 @@ const FALLBACK_SECTION_ORDER: DashboardSection[] = [
 interface UserSettings {
   device_view_mode: DeviceViewMode;
   dashboard_section_order: DashboardSection[];
+  default_landing_page: LandingPage;
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
   device_view_mode: "tile",
   dashboard_section_order: FALLBACK_SECTION_ORDER,
+  default_landing_page: "dashboard",
 };
 
 async function fetchDefaultDashboardOrder(): Promise<DashboardSection[]> {
@@ -64,7 +68,7 @@ export function useUserSettings(userId: string | undefined) {
     try {
       const { data, error } = await supabase
         .from('user_settings')
-        .select('device_view_mode, dashboard_section_order')
+        .select('device_view_mode, dashboard_section_order, default_landing_page')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -84,6 +88,7 @@ export function useUserSettings(userId: string | undefined) {
         setSettings({
           device_view_mode: (data.device_view_mode as DeviceViewMode) || "tile",
           dashboard_section_order: sectionOrder,
+          default_landing_page: (data.default_landing_page as LandingPage) || "dashboard",
         });
       } else {
         // New user - fetch admin-configured default order
@@ -171,11 +176,45 @@ export function useUserSettings(userId: string | undefined) {
     }
   };
 
+  const updateDefaultLandingPage = async (page: LandingPage): Promise<{ success: boolean; error?: string }> => {
+    if (!userId) return { success: false, error: 'Not authenticated' };
+
+    try {
+      const { data: existing } = await supabase
+        .from('user_settings')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (existing) {
+        const { error } = await supabase
+          .from('user_settings')
+          .update({ default_landing_page: page })
+          .eq('user_id', userId);
+
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('user_settings')
+          .insert({ user_id: userId, default_landing_page: page });
+
+        if (error) throw error;
+      }
+
+      setSettings(prev => ({ ...prev, default_landing_page: page }));
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating default landing page:', error);
+      return { success: false, error: 'Failed to save preference' };
+    }
+  };
+
   return {
     settings,
     loading,
     updateDeviceViewMode,
     updateDashboardSectionOrder,
+    updateDefaultLandingPage,
     refetch: fetchSettings,
   };
 }

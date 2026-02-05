@@ -84,34 +84,34 @@ export function AutomationListItem({
   return (
     <div 
       className={cn(
-        "flex items-center gap-3 p-3 border rounded-lg bg-card hover:bg-accent/50 transition-colors cursor-pointer",
+        "flex items-center gap-2 sm:gap-3 p-2 sm:p-3 border rounded-lg bg-card hover:bg-accent/50 transition-colors cursor-pointer",
         !automation.enabled && "opacity-60"
       )}
       onClick={onExpand}
     >
       {/* Icon */}
       <div className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+        "flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg",
         automation.enabled 
           ? "bg-primary/10 text-primary" 
           : "bg-muted text-muted-foreground"
       )}>
         {automation.trigger_type === 'manual' ? (
-          <Play className="h-4 w-4" />
+          <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         ) : (
-          <Clock className="h-4 w-4" />
+          <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         )}
       </div>
       
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h3 className="font-medium text-sm text-foreground truncate">{automation.name}</h3>
-          <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <h3 className="font-medium text-xs sm:text-sm text-foreground truncate">{automation.name}</h3>
+          <Badge variant={automation.trigger_type === 'manual' ? 'default' : 'secondary'} className="text-[9px] sm:text-[10px] shrink-0 hidden sm:inline-flex">
             {automation.trigger_type === 'manual' ? 'Manual' : 'Scheduled'}
           </Badge>
         </div>
-        <div className="text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+        <div className="text-[10px] sm:text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
           {automation.trigger_type === 'scheduled' 
             ? `${formatTime(automation.schedule_time)} • ${formatScheduleDays(automation.schedule_days)}`
             : <ActionsTooltip actions={automation.actions} devices={devices} />
@@ -120,13 +120,13 @@ export function AutomationListItem({
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-0.5 sm:gap-1" onClick={(e) => e.stopPropagation()}>
         {/* Shortcut toggle for manual automations */}
         {automation.trigger_type === 'manual' && (
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-6 w-6 sm:h-7 sm:w-7"
             onClick={toggleShortcut}
             disabled={!isAutomationShortcut(automation.id) && !canAddMore()}
           >
@@ -142,7 +142,7 @@ export function AutomationListItem({
             <Button 
               variant="ghost" 
               size="icon"
-              className="h-7 w-7"
+              className="h-6 w-6 sm:h-7 sm:w-7"
               onClick={() => onEdit(automation)}
             >
               <Edit className="h-3 w-3 text-muted-foreground" />
@@ -150,7 +150,7 @@ export function AutomationListItem({
             <Button 
               variant="ghost" 
               size="icon"
-              className="h-7 w-7"
+              className="h-6 w-6 sm:h-7 sm:w-7"
               onClick={() => onDelete(automation.id)}
             >
               <Trash2 className="h-3 w-3 text-destructive" />

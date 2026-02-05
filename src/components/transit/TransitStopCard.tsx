@@ -77,7 +77,7 @@ export function TransitStopCard({
   // Compact layout for dashboard - single row with inline arrivals
   if (compact) {
     return (
-      <div className="flex items-center gap-2 py-1.5 px-2 rounded border border-border bg-card hover:bg-muted/50 transition-colors">
+      <div className="flex items-center gap-1.5 py-1.5 px-2 rounded border border-border bg-card hover:bg-muted/50 transition-colors">
         {/* Icon - clickable for directions */}
         {stop.google_maps_url ? (
           <a 
@@ -101,26 +101,24 @@ export function TransitStopCard({
           </div>
         )}
         
-        {/* Stop info */}
+        {/* Stop info - more compact */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-xs truncate">{stop.name}</span>
-            <span className="text-[10px] text-muted-foreground">· {stop.direction}</span>
-          </div>
+          <span className="font-semibold text-xs truncate block leading-tight">{stop.name}</span>
+          <span className="text-[10px] text-muted-foreground leading-tight">{stop.direction}</span>
         </div>
 
-        {/* Arrivals inline */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Arrivals inline - show fewer on mobile */}
+        <div className="flex items-center gap-1 shrink-0">
           {isLoading ? (
-            <span className="text-xs text-muted-foreground">...</span>
+            <span className="text-[10px] text-muted-foreground">...</span>
           ) : arrivals.length === 0 ? (
-            <span className="text-xs text-muted-foreground">No arrivals</span>
+            <span className="text-[10px] text-muted-foreground">—</span>
           ) : (
-            arrivals.slice(0, 3).map((arrival, idx) => (
+            arrivals.slice(0, 2).map((arrival, idx) => (
               <span 
                 key={idx} 
                 className={cn(
-                  "text-xs font-medium px-1.5 py-0.5 rounded bg-muted",
+                  "text-[10px] sm:text-xs font-medium px-1 py-0.5 rounded bg-muted",
                   getArrivalColor(arrival)
                 )}
               >
@@ -130,15 +128,15 @@ export function TransitStopCard({
           )}
         </div>
 
-        {/* Refresh */}
+        {/* Refresh - smaller on mobile */}
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 shrink-0"
+          className="h-5 w-5 sm:h-6 sm:w-6 shrink-0"
           onClick={() => refetch()}
           disabled={isFetching}
         >
-          <RefreshCw className={cn("h-3 w-3", isFetching && "animate-spin")} />
+          <RefreshCw className={cn("h-2.5 w-2.5 sm:h-3 sm:w-3", isFetching && "animate-spin")} />
         </Button>
       </div>
     );

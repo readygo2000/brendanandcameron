@@ -6,7 +6,6 @@ import {
   Wand2, 
   Settings,
   LogOut,
-  Home,
   BookOpen,
   Train,
   HelpCircle,
@@ -79,17 +78,17 @@ export function AppLayout({ children }: AppLayoutProps) {
   const NavButton = ({ item, isActive }: { item: typeof navItems[0]; isActive: boolean }) => {
     const button = (
       <Button
-        variant={isActive ? "default" : "ghost"}
+        variant={isActive ? "secondary" : "ghost"}
         className={cn(
-          "w-full justify-start gap-3 transition-all duration-200",
+          "w-full justify-start gap-3 transition-all duration-200 rounded-lg",
           isCollapsed ? "px-3 justify-center" : "px-4",
           isActive 
-            ? "bg-secondary text-secondary-foreground shadow-[2px_2px_0px_hsl(var(--foreground))]" 
-            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border-transparent"
+            ? "bg-accent text-accent-foreground shadow-sm" 
+            : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
         )}
         onClick={() => navigate(item.path)}
       >
-        <item.icon className={cn("h-5 w-5 shrink-0", isActive && "animate-bounce-subtle")} />
+        <item.icon className={cn("h-5 w-5 shrink-0", isActive && "text-primary")} />
         {!isCollapsed && <span className="truncate">{item.label}</span>}
       </Button>
     );
@@ -118,25 +117,25 @@ export function AppLayout({ children }: AppLayoutProps) {
         {!isMobile && (
           <aside 
             className={cn(
-              "fixed left-0 top-0 z-40 h-screen border-r-3 border-foreground bg-sidebar transition-all duration-300 ease-out",
+              "fixed left-0 top-0 z-40 h-screen border-r border-border bg-sidebar transition-all duration-300 ease-out",
               isCollapsed ? "w-[72px]" : "w-64"
             )}
           >
             <div className="flex h-full flex-col">
               {/* Logo */}
               <div className={cn(
-                "flex items-center gap-3 border-b-2 border-foreground/20 bg-accent/50 transition-all duration-300",
+                "flex items-center gap-3 border-b border-sidebar-border bg-sidebar transition-all duration-300",
                 isCollapsed ? "px-3 py-4 justify-center" : "px-5 py-4"
               )}>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md transition-transform hover:scale-105">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg transition-transform hover:scale-105">
                   <img src="/favicon.png" alt="Cottage Control" className="h-10 w-10 object-contain" />
                 </div>
                 {!isCollapsed && (
                   <div className="min-w-0 animate-in fade-in-0 slide-in-from-left-2 duration-200">
-                    <h1 className="font-black text-base text-foreground uppercase tracking-tight truncate">
+                    <h1 className="font-bold text-base text-sidebar-foreground tracking-tight truncate">
                       Cottage Control
                     </h1>
-                    <p className="text-[10px] text-foreground/70 uppercase tracking-wide">
+                    <p className="text-[10px] text-sidebar-foreground/60 tracking-wide">
                       Automation Center
                     </p>
                   </div>
@@ -148,7 +147,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 onClick={toggleCollapsed}
                 className={cn(
                   "absolute -right-3 top-20 z-50 flex h-6 w-6 items-center justify-center",
-                  "rounded-full border-2 border-foreground bg-background shadow-sm",
+                  "rounded-full border border-border bg-background shadow-sm",
                   "transition-all duration-200 hover:bg-accent hover:scale-110"
                 )}
               >
@@ -170,13 +169,13 @@ export function AppLayout({ children }: AppLayoutProps) {
               </nav>
 
               {/* Logout */}
-              <div className="border-t-3 border-foreground p-2 bg-destructive/10">
+              <div className="border-t border-sidebar-border p-2">
                 {isCollapsed ? (
                   <Tooltip delayDuration={0}>
                     <TooltipTrigger asChild>
                       <Button
                         variant="ghost"
-                        className="w-full justify-center px-3 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent transition-colors"
+                        className="w-full justify-center px-3 text-sidebar-foreground hover:bg-destructive/20 hover:text-destructive transition-colors rounded-lg"
                         onClick={handleLogout}
                       >
                         <LogOut className="h-5 w-5" />
@@ -189,7 +188,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 ) : (
                   <Button
                     variant="ghost"
-                    className="w-full justify-start gap-3 px-4 text-sidebar-foreground hover:bg-destructive hover:text-destructive-foreground border-transparent transition-colors"
+                    className="w-full justify-start gap-3 px-4 text-sidebar-foreground hover:bg-destructive/20 hover:text-destructive transition-colors rounded-lg"
                     onClick={handleLogout}
                   >
                     <LogOut className="h-5 w-5" />
@@ -208,7 +207,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           isMobile && "pb-20"
         )}>
           <div className="container mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
-            <div className="border-3 border-foreground bg-card/95 backdrop-blur-sm memphis-shadow p-3 sm:p-5 page-enter">
+            <div className="rounded-lg border border-border bg-card/95 backdrop-blur-sm shadow-sm p-3 sm:p-5 page-enter">
               {children}
             </div>
           </div>

@@ -40,7 +40,7 @@ export function MobileNav() {
   const isSecondaryActive = secondaryNavItems.some(item => location.pathname === item.path);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t-3 border-foreground bg-card glass safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md safe-area-bottom">
       <div className="flex items-stretch justify-around">
         {primaryNavItems.map((item) => {
           const isActive = location.pathname === item.path;
@@ -56,17 +56,14 @@ export function MobileNav() {
               )}
             >
               <div className={cn(
-                "relative flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200",
-                isActive && "bg-accent border-2 border-foreground shadow-[2px_2px_0px_hsl(var(--foreground))] scale-110"
+                "relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200",
+                isActive && "bg-primary/15 scale-110"
               )}>
-                <item.icon className={cn("h-5 w-5 transition-transform", isActive && "scale-105")} />
-                {isActive && (
-                  <span className="absolute -bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
-                )}
+                <item.icon className={cn("h-5 w-5 transition-transform", isActive && "text-primary")} />
               </div>
               <span className={cn(
-                "text-[10px] font-bold uppercase tracking-wide transition-all",
-                isActive && "text-foreground"
+                "text-[10px] font-medium tracking-wide transition-all",
+                isActive && "text-primary font-semibold"
               )}>
                 {item.label}
               </span>
@@ -86,14 +83,14 @@ export function MobileNav() {
               )}
             >
               <div className={cn(
-                "relative flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200",
-                (moreOpen || isSecondaryActive) && "bg-accent border-2 border-foreground shadow-[2px_2px_0px_hsl(var(--foreground))] scale-110"
+                "relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200",
+                (moreOpen || isSecondaryActive) && "bg-primary/15 scale-110"
               )}>
-                <MoreHorizontal className="h-5 w-5" />
+                <MoreHorizontal className={cn("h-5 w-5", (moreOpen || isSecondaryActive) && "text-primary")} />
               </div>
               <span className={cn(
-                "text-[10px] font-bold uppercase tracking-wide transition-all",
-                (moreOpen || isSecondaryActive) && "text-foreground"
+                "text-[10px] font-medium tracking-wide transition-all",
+                (moreOpen || isSecondaryActive) && "text-primary font-semibold"
               )}>
                 More
               </span>
@@ -102,7 +99,7 @@ export function MobileNav() {
           <PopoverContent 
             side="top" 
             align="end" 
-            className="w-48 p-2 border-3 border-foreground bg-card shadow-[4px_4px_0px_hsl(var(--foreground))]"
+            className="w-48 p-2 rounded-lg border border-border bg-card shadow-lg"
             sideOffset={8}
           >
             <div className="space-y-1">
@@ -116,9 +113,9 @@ export function MobileNav() {
                       setMoreOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors touch-target",
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors touch-target",
                       isActive 
-                        ? "bg-secondary text-secondary-foreground" 
+                        ? "bg-primary/10 text-primary" 
                         : "hover:bg-accent hover:text-accent-foreground"
                     )}
                   >

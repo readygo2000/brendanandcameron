@@ -45,15 +45,17 @@ function getWebhookForAction(device: Device, actionType: string): string {
   }
 }
 
-const SYSTEM_PROMPT = `You are a helpful assistant for CottageControl, a home control app. You can help users understand the app AND you can control devices and run automations when they ask.
+function buildSystemPrompt(guideSections: GuideSection[], transitStops: TransitStop[]): string {
+  let prompt = `You are a helpful assistant for CottageControl, a home control app. You can help users understand the app AND you can control devices and run automations when they ask.
 
 **App Features:**
-- **Dashboard (Home)**: Shows favorite devices, shortcuts to automations, transit arrivals, and recent actions
-- **Devices**: Control smart home devices like lights, locks, thermostats. Users can favorite devices to show on dashboard
-- **Automations (Actions)**: Create scheduled or manual automations to control multiple devices at once
-- **Guide**: Reference information about the home (WiFi, appliances, house rules, etc.)
-- **Transit**: Real-time CTA bus and train arrivals. Users can favorite up to 4 stops for their dashboard
-- **Settings**: Manage profile, choose default landing page, customize preferences
+- **Dashboard (Home)**: Shows favorite devices, shortcuts to automations, transit arrivals, and recent actions. Route: /
+- **Devices**: Control smart home devices like lights, locks, thermostats. Users can favorite devices to show on dashboard. Route: /devices
+- **Automations**: Create scheduled or manual automations to control multiple devices at once. Route: /automations
+- **Guide**: Reference information about the home (WiFi, appliances, house rules, etc.). Route: /guide
+- **Transit**: Real-time CTA bus and train arrivals. Users can favorite up to 4 stops for their dashboard. Route: /transit
+- **Settings**: Manage profile, choose default landing page, customize preferences. Route: /settings
+- **Help**: This chat interface for getting assistance. Route: /help
 
 **Action Capabilities:**
 You can run manual automations and control individual devices when the user asks. Use the tools provided to:
@@ -70,7 +72,56 @@ When a user asks to control something:
 - Shortcuts on dashboard let you trigger automations with one tap
 - Admins can manage users, create automations, and edit guide content
 
-Keep answers concise and helpful. When performing actions, confirm what you did.`;
+**IMPORTANT - Linking to App Sections:**
+When referencing a page or section in the app, ALWAYS include a markdown link so users can navigate directly. Use these formats:
+- General pages: [text](/route) - e.g., [View all devices](/devices), [Go to Transit](/transit)
+- Guide sections: [section title](/guide?section=SECTION_ID) - use the actual section ID provided below
+- Transit stops: [stop name](/transit) - link to the transit page
+
+`;
+
+  // Add Guide content
+  if (guideSections.length > 0) {
+    prompt += `\n**GUIDE CONTENT (from /guide):**\nThe following sections contain helpful information about the cottage. When users ask questions that relate to this content, provide the answer directly AND link to the relevant section.\n\n`;
+    
+    for (const section of guideSections) {
+      // Strip HTML tags for cleaner context
+      const plainContent = section.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      prompt += `Section: "${section.title}" (ID: ${section.id})\nContent: ${plainContent.substring(0, 1000)}${plainContent.length > 1000 ? '...' : ''}\n\n`;
+    }
+  }
+
+  // Add Transit stops
+  if (transitStops.length > 0) {
+    prompt += `\n**TRANSIT STOPS (from /transit):**\nThese are the configured transit stops. When users ask about transit, buses, or trains, provide specific information about these stops.\n\n`;
+    
+    for (const stop of transitStops) {
+      prompt += `- ${stop.name}: ${stop.transit_type} ${stop.route_name || stop.route_id} going ${stop.direction}${stop.destination ? ` to ${stop.destination}` : ''} (${stop.walking_time_minutes} min walk)\n`;
+    }
+    prompt += `\nLink users to [Transit](/transit) to see real-time arrivals.\n`;
+  }
+
+  prompt += `\nKeep answers concise and helpful. When performing actions, confirm what you did. Always provide direct answers using the content above rather than telling users to "check the Guide" - give them the information AND a link to learn more.`;
+
+  return prompt;
+}
+
+interface GuideSection {
+  id: string;
+  title: string;
+  content: string;
+}
+
+interface TransitStop {
+  id: string;
+  name: string;
+  transit_type: string;
+  route_id: string;
+  route_name: string | null;
+  direction: string;
+  destination: string | null;
+  walking_time_minutes: number;
+}
 
 const tools = [
   {
@@ -171,6 +222,24 @@ serve(async (req) => {
       }
     }
 
+    // Fetch Guide sections and Transit stops for context
+    const [guideSectionsResult, transitStopsResult] = await Promise.all([
+      supabase
+        .from("guide_sections")
+        .select("id, title, content")
+        .order("sort_order"),
+      supabase
+        .from("transit_stops")
+        .select("id, name, transit_type, route_id, route_name, direction, destination, walking_time_minutes")
+        .order("sort_order")
+    ]);
+
+    const guideSections: GuideSection[] = guideSectionsResult.data || [];
+    const transitStops: TransitStop[] = transitStopsResult.data || [];
+
+    // Build dynamic system prompt with app content
+    const systemPrompt = buildSystemPrompt(guideSections, transitStops);
+
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
       console.error("LOVABLE_API_KEY is not configured");
@@ -180,7 +249,7 @@ serve(async (req) => {
       );
     }
 
-    console.log("Sending help chat request to AI gateway with tools");
+    console.log("Sending help chat request to AI gateway with tools and app context");
 
     // First call with tools
     let response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -192,7 +261,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt },
           { role: "user", content: message },
         ],
         tools: tools,
@@ -260,7 +329,7 @@ serve(async (req) => {
         body: JSON.stringify({
           model: "google/gemini-3-flash-preview",
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: systemPrompt },
             { role: "user", content: message },
             assistantMessage,
             {

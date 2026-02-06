@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export default function Help() {
   const { toast } = useToast();
   const { user } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   // Load chat history on mount
   useEffect(() => {
@@ -243,7 +245,36 @@ export default function Help() {
                       >
                         {msg.role === "assistant" ? (
                           <div className="prose prose-sm dark:prose-invert max-w-none [&>p]:m-0 [&>ul]:my-1 [&>ol]:my-1">
-                            <ReactMarkdown>{msg.content}</ReactMarkdown>
+                            <ReactMarkdown
+                              components={{
+                                a: ({ href, children }) => {
+                                  // Handle internal app links
+                                  if (href?.startsWith('/')) {
+                                    return (
+                                      <button
+                                        onClick={() => navigate(href)}
+                                        className="text-primary underline decoration-2 underline-offset-2 font-medium hover:text-primary/80"
+                                      >
+                                        {children}
+                                      </button>
+                                    );
+                                  }
+                                  // External links
+                                  return (
+                                    <a
+                                      href={href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-primary underline decoration-2 underline-offset-2 font-medium hover:text-primary/80"
+                                    >
+                                      {children}
+                                    </a>
+                                  );
+                                },
+                              }}
+                            >
+                              {msg.content}
+                            </ReactMarkdown>
                           </div>
                         ) : (
                           msg.content

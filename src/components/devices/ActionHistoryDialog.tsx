@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { History, Bot, Search, Filter, Star } from "lucide-react";
+import { History, Bot, Search, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -22,6 +21,14 @@ import { cn } from "@/lib/utils";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { usePagination } from "@/hooks/usePagination";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface ActionLog {
   id: string;
@@ -247,8 +254,11 @@ export function ActionHistoryDialog({
     return matchesSearch && matchesDevice && matchesAction;
   });
 
-  // Pagination
-  const pagination = usePagination<ActionLog>(filteredActions, { initialPageSize: 10 });
+  // Pagination - use 5 items per page to fit without scrolling
+  const pagination = usePagination<ActionLog>(filteredActions, { 
+    initialPageSize: 5,
+    pageSizeOptions: [5, 10, 15]
+  });
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -257,51 +267,52 @@ export function ActionHistoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <History className="h-5 w-5 text-primary" />
+      <DialogContent className="max-w-2xl">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <History className="h-4 w-4 text-primary" />
             Action History
           </DialogTitle>
         </DialogHeader>
         
-        {/* Filter Controls */}
-        <div className="space-y-3 border-b pb-3">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by device or performer..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-          
-          <div className="flex flex-wrap gap-2 items-center">
+        {/* Compact Filter Controls */}
+        <div className="space-y-2 border-b pb-2">
+          <div className="flex gap-2 items-center">
+            {/* Search */}
+            <div className="relative flex-1">
+              <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-sm"
+              />
+            </div>
+            
             {/* My Actions Toggle */}
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-1.5">
               <Switch
                 id="filter-my-actions"
                 checked={showOnlyMyActions}
                 onCheckedChange={setShowOnlyMyActions}
+                className="scale-90"
               />
-              <Label htmlFor="filter-my-actions" className="text-sm whitespace-nowrap">
-                My actions only
+              <Label htmlFor="filter-my-actions" className="text-xs whitespace-nowrap">
+                Mine
               </Label>
             </div>
             
             {/* Device Filter */}
             <Popover open={deviceFilterOpen} onOpenChange={setDeviceFilterOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="w-[140px] justify-between">
-                  {selectedDevice ? devices.find(d => d.id === selectedDevice)?.name || 'Device' : "All Devices"}
+                <Button variant="outline" size="sm" className="h-8 w-[120px] justify-between text-xs">
+                  {selectedDevice ? devices.find(d => d.id === selectedDevice)?.name || 'Device' : "Device"}
                   <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[200px] p-0">
+              <PopoverContent className="w-[180px] p-0">
                 <Command>
-                  <CommandInput placeholder="Search devices..." />
+                  <CommandInput placeholder="Search..." className="h-8" />
                   <CommandList>
                     <CommandEmpty>No device found.</CommandEmpty>
                     <CommandGroup>
@@ -312,7 +323,7 @@ export function ActionHistoryDialog({
                           setDeviceFilterOpen(false);
                         }}
                       >
-                        <Check className={cn("mr-2 h-4 w-4", !selectedDevice ? "opacity-100" : "opacity-0")} />
+                        <Check className={cn("mr-2 h-3 w-3", !selectedDevice ? "opacity-100" : "opacity-0")} />
                         All Devices
                       </CommandItem>
                       {devices.map((device) => (
@@ -324,7 +335,7 @@ export function ActionHistoryDialog({
                             setDeviceFilterOpen(false);
                           }}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedDevice === device.id ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("mr-2 h-3 w-3", selectedDevice === device.id ? "opacity-100" : "opacity-0")} />
                           {device.name}
                         </CommandItem>
                       ))}
@@ -337,14 +348,14 @@ export function ActionHistoryDialog({
             {/* Action Type Filter */}
             <Popover open={actionFilterOpen} onOpenChange={setActionFilterOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="w-[140px] justify-between">
-                  {selectedAction ? getActionLabel(selectedAction) : "All Actions"}
+                <Button variant="outline" size="sm" className="h-8 w-[100px] justify-between text-xs">
+                  {selectedAction ? getActionLabel(selectedAction) : "Action"}
                   <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[180px] p-0">
+              <PopoverContent className="w-[160px] p-0">
                 <Command>
-                  <CommandInput placeholder="Search actions..." />
+                  <CommandInput placeholder="Search..." className="h-8" />
                   <CommandList>
                     <CommandEmpty>No action found.</CommandEmpty>
                     <CommandGroup>
@@ -355,7 +366,7 @@ export function ActionHistoryDialog({
                           setActionFilterOpen(false);
                         }}
                       >
-                        <Check className={cn("mr-2 h-4 w-4", !selectedAction ? "opacity-100" : "opacity-0")} />
+                        <Check className={cn("mr-2 h-3 w-3", !selectedAction ? "opacity-100" : "opacity-0")} />
                         All Actions
                       </CommandItem>
                       {actionTypes.map((type) => (
@@ -367,7 +378,7 @@ export function ActionHistoryDialog({
                             setActionFilterOpen(false);
                           }}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedAction === type.value ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("mr-2 h-3 w-3", selectedAction === type.value ? "opacity-100" : "opacity-0")} />
                           {type.label}
                         </CommandItem>
                       ))}
@@ -376,97 +387,106 @@ export function ActionHistoryDialog({
                 </Command>
               </PopoverContent>
             </Popover>
-
-            <span className="text-sm text-muted-foreground ml-auto">
-              {filteredActions.length} result{filteredActions.length !== 1 ? 's' : ''}
-            </span>
           </div>
         </div>
 
-        <ScrollArea className="h-[350px] pr-4">
-          {loading ? (
-            <div className="space-y-2">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex items-center gap-3 p-3 border rounded-lg">
-                  <Skeleton className="h-10 w-10 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-1/2" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : filteredActions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              {actions.length === 0 ? (
-                <>
-                  <History className="h-12 w-12 text-muted-foreground/50 mb-4" />
-                  <p className="text-muted-foreground">No action history found</p>
-                </>
-              ) : (
-                <>
-                  <Filter className="h-12 w-12 text-muted-foreground/50 mb-4" />
-                  <p className="text-muted-foreground">No actions match your filters</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {pagination.paginatedItems.map((action) => (
-                <div 
-                  key={action.id}
-                  className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  {action.automation_id ? (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-                      <Bot className="h-5 w-5" />
-                    </div>
-                  ) : (
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={action.profile?.avatar_url || undefined} alt={getPerformerDisplay(action)} />
-                      <AvatarFallback className="bg-primary/10 text-primary text-sm">
-                        {getPerformerInitials(action)}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium text-foreground truncate">
-                        {action.device?.name || 'Unknown Device'}
-                      </p>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+        {/* Compact Table Layout - No Scroll */}
+        {loading ? (
+          <div className="space-y-1">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-2 py-2">
+                <Skeleton className="h-7 w-7 rounded-full shrink-0" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-3 w-20 ml-auto" />
+              </div>
+            ))}
+          </div>
+        ) : filteredActions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-6 text-center">
+            <History className="h-8 w-8 text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">
+              {actions.length === 0 ? "No action history found" : "No actions match your filters"}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-md border overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="h-8 text-xs w-10"></TableHead>
+                  <TableHead className="h-8 text-xs">Device</TableHead>
+                  <TableHead className="h-8 text-xs">Action</TableHead>
+                  <TableHead className="h-8 text-xs">By</TableHead>
+                  <TableHead className="h-8 text-xs text-right">When</TableHead>
+                  <TableHead className="h-8 text-xs w-10"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagination.paginatedItems.map((action) => (
+                  <TableRow key={action.id} className="h-10">
+                    <TableCell className="py-1.5">
+                      {action.automation_id ? (
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                          <Bot className="h-3.5 w-3.5" />
+                        </div>
+                      ) : (
+                        <Avatar className="h-7 w-7">
+                          <AvatarImage src={action.profile?.avatar_url || undefined} alt={getPerformerDisplay(action)} />
+                          <AvatarFallback className="bg-primary/10 text-primary text-[10px]">
+                            {getPerformerInitials(action)}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-1.5">
+                      <span className="text-sm font-medium truncate block max-w-[120px]">
+                        {action.device?.name || 'Unknown'}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-1.5">
+                      <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                         {getActionLabel(action.action_type)}
                       </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {getPerformerDisplay(action)} • {format(new Date(action.created_at), 'MMM d, yyyy h:mm a')}
-                    </p>
-                  </div>
-                  {action.device && !action.automation_id && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0"
-                      onClick={() => toggleShortcut(action.device_id, action.action_type)}
-                      disabled={!isDeviceActionShortcut(action.device_id, action.action_type) && !canAddMore()}
-                      title={isDeviceActionShortcut(action.device_id, action.action_type) ? "Remove from shortcuts" : "Add to shortcuts"}
-                    >
-                      {isDeviceActionShortcut(action.device_id, action.action_type) ? (
-                        <Star className="h-4 w-4 text-secondary fill-secondary" />
-                      ) : (
-                        <Star className="h-4 w-4" />
+                    </TableCell>
+                    <TableCell className="py-1.5">
+                      <span className="text-xs text-muted-foreground truncate block max-w-[80px]">
+                        {getPerformerDisplay(action).split(' ')[0]}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-1.5 text-right">
+                      <span className="text-xs text-muted-foreground">
+                        {format(new Date(action.created_at), 'MMM d, h:mm a')}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-1.5">
+                      {action.device && !action.automation_id && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => toggleShortcut(action.device_id, action.action_type)}
+                          disabled={!isDeviceActionShortcut(action.device_id, action.action_type) && !canAddMore()}
+                          title={isDeviceActionShortcut(action.device_id, action.action_type) ? "Remove from shortcuts" : "Add to shortcuts"}
+                        >
+                          {isDeviceActionShortcut(action.device_id, action.action_type) ? (
+                            <Star className="h-3.5 w-3.5 text-secondary fill-secondary" />
+                          ) : (
+                            <Star className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
                       )}
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </ScrollArea>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
-        {/* Pagination Controls */}
+        {/* Compact Pagination Controls */}
         {filteredActions.length > 0 && (
-          <div className="border-t pt-3 mt-3">
+          <div className="pt-2">
             <PaginationControls
               currentPage={pagination.currentPage}
               totalPages={pagination.totalPages}

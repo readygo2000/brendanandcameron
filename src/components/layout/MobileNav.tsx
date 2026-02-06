@@ -21,14 +21,14 @@ import { useState } from "react";
 const primaryNavItems = [
   { path: "/", label: "Home", icon: LayoutDashboard },
   { path: "/devices", label: "Devices", icon: Lightbulb },
-  { path: "/automations", label: "Actions", icon: Wand2 },
   { path: "/guide", label: "Guide", icon: BookOpen },
+  { path: "/transit", label: "Transit", icon: Train },
   { path: "/help", label: "Help", icon: HelpCircle },
 ];
 
 // Secondary nav items in more menu
 const secondaryNavItems = [
-  { path: "/transit", label: "Transit", icon: Train },
+  { path: "/automations", label: "Actions", icon: Wand2 },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

@@ -18,7 +18,7 @@ import { useUserSettings } from "@/hooks/useUserSettings";
 import { usePagination } from "@/hooks/usePagination";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { ActionHistoryDialog } from "@/components/devices/ActionHistoryDialog";
-import { Search, Filter, Plus, History, Star, LayoutGrid, List } from "lucide-react";
+import { Search, Filter, Plus, History, LayoutGrid, List } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -234,15 +234,9 @@ export default function Devices() {
       <div className="space-y-3 sm:space-y-4 animate-slide-up">
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground truncate">
-              Devices
-            </h1>
-            <Badge variant="outline" className="flex items-center gap-1 shrink-0">
-              <Star className="h-3 w-3 fill-device-lights text-device-lights" />
-              {currentCount}/{maxFavorites}
-            </Badge>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground truncate">
+            Devices
+          </h1>
           <div className="flex gap-2 shrink-0">
             <Button variant="outline" size="sm" onClick={() => setActionHistoryOpen(true)} className="h-8 px-2 sm:px-3">
               <History className="h-4 w-4 sm:mr-1" />

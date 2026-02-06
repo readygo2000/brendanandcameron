@@ -3,7 +3,6 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -129,9 +128,6 @@ export default function Transit() {
             <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
               Transit
             </h1>
-            <Badge variant="outline" className="text-xs">
-              {favoriteStopIds.length}/{maxFavorites}
-            </Badge>
           </div>
           <div className="flex items-center gap-2">
             <div className="hidden sm:flex items-center border rounded-md">

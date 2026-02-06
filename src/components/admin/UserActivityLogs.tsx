@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { useUserActivityLogs, UserActivityLog } from "@/hooks/useUserActivityLogs";
 import { 
@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/select";
 import { RefreshCw, Search, LogIn, LogOut, Eye, Activity } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 interface UserActivityLogsProps {
   embedded?: boolean;
@@ -79,18 +81,26 @@ export function UserActivityLogs({ embedded = false }: UserActivityLogsProps) {
     return matchesSearch && matchesActivity;
   });
 
+  // Pagination - 5 items per page to fit without scrolling
+  const pagination = usePagination<UserActivityLog>(filteredLogs, { 
+    initialPageSize: 5,
+    pageSizeOptions: [5, 10, 15]
+  });
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    pagination.setPage(1);
+  }, [searchQuery, activityFilter]);
+
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-1">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex items-center gap-3">
-            <Skeleton className="h-8 w-8 rounded-full" />
-            <div className="space-y-1.5 flex-1">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-24" />
-            </div>
-            <Skeleton className="h-5 w-16" />
-            <Skeleton className="h-4 w-28" />
+          <div key={i} className="flex items-center gap-2 py-1.5">
+            <Skeleton className="h-6 w-6 rounded-full" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-14" />
+            <Skeleton className="h-3 w-20 ml-auto" />
           </div>
         ))}
       </div>
@@ -98,24 +108,24 @@ export function UserActivityLogs({ embedded = false }: UserActivityLogsProps) {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-2">
+    <div className="space-y-2">
+      {/* Compact Filters */}
+      <div className="flex gap-2 items-center">
         <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by user or activity..."
+            placeholder="Search..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
+            className="pl-7 h-8 text-sm"
           />
         </div>
         <Select value={activityFilter} onValueChange={setActivityFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Filter by activity" />
+          <SelectTrigger className="w-[120px] h-8 text-xs">
+            <SelectValue placeholder="Activity" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Activities</SelectItem>
+            <SelectItem value="all">All</SelectItem>
             {activityTypes.map(type => (
               <SelectItem key={type} value={type}>
                 {getActivityConfig(type).label}
@@ -123,66 +133,66 @@ export function UserActivityLogs({ embedded = false }: UserActivityLogsProps) {
             ))}
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" onClick={refreshLogs}>
-          <RefreshCw className="h-4 w-4" />
+        <Button variant="outline" size="icon" onClick={refreshLogs} className="h-8 w-8">
+          <RefreshCw className="h-3.5 w-3.5" />
         </Button>
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
+        <div className="text-center py-6 text-muted-foreground text-sm">
           {logs.length === 0 ? "No activity logs yet" : "No logs match your filters"}
         </div>
       ) : (
         <div className="rounded-md border overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Activity</TableHead>
-                <TableHead>Details</TableHead>
-                <TableHead className="text-right">Time</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-8 text-xs w-8"></TableHead>
+                <TableHead className="h-8 text-xs">User</TableHead>
+                <TableHead className="h-8 text-xs">Activity</TableHead>
+                <TableHead className="h-8 text-xs hidden sm:table-cell">Details</TableHead>
+                <TableHead className="h-8 text-xs text-right">Time</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredLogs.map((log) => {
+              {pagination.paginatedItems.map((log) => {
                 const config = getActivityConfig(log.activity_type);
                 return (
-                  <TableRow key={log.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage src={log.profile?.avatar_url || undefined} />
-                          <AvatarFallback className="text-xs">
-                            {getUserInitials(log)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-sm">{getUserName(log)}</span>
-                          {log.profile?.email && (
-                            <span className="text-xs text-muted-foreground">{log.profile.email}</span>
-                          )}
-                        </div>
-                      </div>
+                  <TableRow key={log.id} className="h-9">
+                    <TableCell className="py-1">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={log.profile?.avatar_url || undefined} />
+                        <AvatarFallback className="text-[10px]">
+                          {getUserInitials(log)}
+                        </AvatarFallback>
+                      </Avatar>
                     </TableCell>
-                    <TableCell>
-                      <Badge variant={config.variant} className="gap-1">
+                    <TableCell className="py-1">
+                      <span className="text-sm font-medium truncate block max-w-[100px]">
+                        {getUserName(log).split(' ')[0]}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-1">
+                      <Badge variant={config.variant} className="gap-0.5 text-[10px] px-1.5 py-0">
                         {config.icon}
                         {config.label}
                       </Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="py-1 hidden sm:table-cell">
                       {log.metadata && Object.keys(log.metadata).length > 0 ? (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-[10px] text-muted-foreground truncate block max-w-[120px]">
                           {Object.entries(log.metadata)
                             .map(([key, value]) => `${key}: ${value}`)
                             .join(', ')}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <span className="text-[10px] text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">
-                      {format(new Date(log.created_at), "MMM d, h:mm a")}
+                    <TableCell className="py-1 text-right">
+                      <span className="text-xs text-muted-foreground">
+                        {format(new Date(log.created_at), "MMM d, h:mm a")}
+                      </span>
                     </TableCell>
                   </TableRow>
                 );
@@ -192,9 +202,27 @@ export function UserActivityLogs({ embedded = false }: UserActivityLogsProps) {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground text-center">
-        Showing {filteredLogs.length} of {logs.length} activity logs (last 100)
-      </p>
+      {/* Compact Pagination */}
+      {filteredLogs.length > 0 && (
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={filteredLogs.length}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          pageSizeOptions={pagination.pageSizeOptions}
+          canGoNext={pagination.canGoNext}
+          canGoPrev={pagination.canGoPrev}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+          onNextPage={pagination.nextPage}
+          onPrevPage={pagination.prevPage}
+          onFirstPage={pagination.goToFirstPage}
+          onLastPage={pagination.goToLastPage}
+          compact
+        />
+      )}
     </div>
   );
 }

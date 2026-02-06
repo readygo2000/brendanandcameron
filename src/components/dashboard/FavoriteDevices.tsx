@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Heart } from "lucide-react";
+import { Star } from "lucide-react";
 import { DeviceListItem } from "@/components/devices/DeviceListItem";
 import { DashboardSection } from "./DashboardSection";
 
@@ -50,7 +50,7 @@ export function FavoriteDevices({
   return (
     <DashboardSection
       title="Favorite Devices"
-      icon={Heart}
+      icon={Star}
       action={{
         label: "Manage favorites",
         onClick: () => navigate("/devices"),

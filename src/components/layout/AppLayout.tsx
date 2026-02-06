@@ -35,10 +35,10 @@ interface AppLayoutProps {
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
   { path: "/devices", label: "Devices", icon: Lightbulb },
-  { path: "/automations", label: "Automations", icon: Wand2 },
   { path: "/guide", label: "Guide", icon: BookOpen },
   { path: "/transit", label: "Transit", icon: Train },
   { path: "/help", label: "Help", icon: HelpCircle },
+  { path: "/automations", label: "Automations", icon: Wand2 },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

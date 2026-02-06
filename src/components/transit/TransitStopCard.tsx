@@ -107,6 +107,12 @@ export function TransitStopCard({
           <span className="text-[10px] text-muted-foreground leading-tight">{stop.direction}</span>
         </div>
 
+        {/* Walk time */}
+        <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0">
+          <Clock className="h-2.5 w-2.5" />
+          <span>{stop.walking_time_minutes}m</span>
+        </div>
+
         {/* Arrivals inline - show fewer on mobile */}
         <div className="flex items-center gap-1 shrink-0">
           {isLoading ? (
@@ -127,6 +133,19 @@ export function TransitStopCard({
             ))
           )}
         </div>
+
+        {/* Directions link */}
+        {stop.google_maps_url && (
+          <a 
+            href={stop.google_maps_url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="shrink-0 text-primary hover:text-primary/80 transition-colors"
+            title="Get directions"
+          >
+            <MapPin className="h-3.5 w-3.5" />
+          </a>
+        )}
 
         {/* Refresh - smaller on mobile */}
         <Button

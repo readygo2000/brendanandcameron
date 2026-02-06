@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 
 interface UsePaginationOptions {
   initialPage?: number;
   initialPageSize?: number;
   pageSizeOptions?: number[];
+  onPageSizeChange?: (size: number) => void;
 }
 
 interface UsePaginationResult<T> {
@@ -33,10 +34,16 @@ export function usePagination<T>(
     initialPage = 1,
     initialPageSize = 10,
     pageSizeOptions = [5, 10, 20, 50],
+    onPageSizeChange,
   } = options;
 
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [pageSize, setPageSizeState] = useState(initialPageSize);
+
+  // Sync page size with external changes (e.g., from user settings)
+  useEffect(() => {
+    setPageSizeState(initialPageSize);
+  }, [initialPageSize]);
 
   const totalItems = items.length;
   const totalPages = Math.ceil(totalItems / pageSize);
@@ -64,6 +71,8 @@ export function usePagination<T>(
     setPageSizeState(size);
     // Reset to first page when changing page size
     setCurrentPage(1);
+    // Notify parent of page size change for persistence
+    onPageSizeChange?.(size);
   };
 
   const nextPage = () => setPage(validCurrentPage + 1);

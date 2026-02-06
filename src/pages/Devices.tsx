@@ -89,7 +89,7 @@ export default function Devices() {
     currentCount 
   } = useDeviceFavorites(session?.user?.id);
   const { isPreviewOnly } = usePreviewOnly();
-  const { settings: userSettings, updateDeviceViewMode } = useUserSettings(session?.user?.id);
+  const { settings: userSettings, updateDeviceViewMode, updatePageSize } = useUserSettings(session?.user?.id);
   
   const handleViewModeChange = (value: string) => {
     if (value === "tile" || value === "list") {
@@ -205,7 +205,10 @@ export default function Devices() {
   });
 
   // Pagination
-  const pagination = usePagination(filteredDevices, { initialPageSize: 12 });
+  const pagination = usePagination(filteredDevices, { 
+    initialPageSize: userSettings.page_size,
+    onPageSizeChange: updatePageSize,
+  });
 
   if (loading) {
     return (

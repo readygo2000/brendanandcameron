@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserSettings } from "@/hooks/useUserSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -105,8 +106,15 @@ export default function Guide() {
     );
   }, [organizedSections, searchQuery]);
 
+  // User settings for pagination
+  const { settings: userSettings, updatePageSize } = useUserSettings(session?.user?.id);
+  
   // Pagination
-  const pagination = usePagination(filteredSections, { initialPageSize: 5, pageSizeOptions: [5, 10, 20] });
+  const pagination = usePagination(filteredSections, { 
+    initialPageSize: userSettings.page_size, 
+    pageSizeOptions: [5, 10, 20],
+    onPageSizeChange: updatePageSize,
+  });
   const addMutation = useMutation({
     mutationFn: async ({ title, content, default_for_new_users }: { title: string; content: string; default_for_new_users: boolean }) => {
       const maxOrder = sections.reduce((max, s) => Math.max(max, s.sort_order), -1);

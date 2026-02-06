@@ -13,7 +13,8 @@ import {
   RefreshCw,
   AlertTriangle,
   Edit,
-  Trash2
+  Trash2,
+  Footprints
 } from "lucide-react";
 import { TransitStop, useTransitArrivals, TransitArrival } from "@/hooks/useTransitStops";
 import { cn } from "@/lib/utils";
@@ -109,9 +110,22 @@ export function TransitStopCard({
 
         {/* Walk time */}
         <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0">
-          <Clock className="h-2.5 w-2.5" />
+          <Footprints className="h-2.5 w-2.5" />
           <span>{stop.walking_time_minutes}m</span>
         </div>
+
+        {/* Directions link */}
+        {stop.google_maps_url && (
+          <a 
+            href={stop.google_maps_url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="shrink-0 text-primary hover:text-primary/80 transition-colors"
+            title="Get directions"
+          >
+            <MapPin className="h-3.5 w-3.5" />
+          </a>
+        )}
 
         {/* Arrivals inline - show fewer on mobile */}
         <div className="flex items-center gap-1 shrink-0">
@@ -133,19 +147,6 @@ export function TransitStopCard({
             ))
           )}
         </div>
-
-        {/* Directions link */}
-        {stop.google_maps_url && (
-          <a 
-            href={stop.google_maps_url} 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="shrink-0 text-primary hover:text-primary/80 transition-colors"
-            title="Get directions"
-          >
-            <MapPin className="h-3.5 w-3.5" />
-          </a>
-        )}
 
         {/* Refresh - smaller on mobile */}
         <Button

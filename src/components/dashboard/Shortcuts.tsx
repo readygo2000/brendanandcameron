@@ -239,9 +239,14 @@ export function Shortcuts({
                         <Power className="h-3 w-3 text-secondary" />
                       )}
                     </div>
-                    <span className="font-medium text-xs sm:text-sm truncate flex-1 text-left leading-tight">
-                      {shortcut.device.name}
-                    </span>
+                    <div className="flex flex-col items-start min-w-0 flex-1">
+                      <span className="font-medium text-xs sm:text-sm truncate w-full text-left leading-tight">
+                        {shortcut.device.name}
+                      </span>
+                      <span className="text-[10px] sm:text-xs text-muted-foreground">
+                        {getActionLabel(shortcut.action_type)}
+                      </span>
+                    </div>
                   </div>
                 </Button>
                 

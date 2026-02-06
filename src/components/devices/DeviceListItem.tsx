@@ -15,6 +15,7 @@ import {
   ChevronUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isRestrictedRoom } from "@/lib/deviceRestrictions";
 import { useToast } from "@/hooks/use-toast";
 import { getWebhooksFromState } from "@/lib/deviceWebhooks";
 import { Slider } from "@/components/ui/slider";
@@ -58,8 +59,18 @@ export function DeviceListItem({
 
   const webhooks = getWebhooksFromState(device.state);
   const deviceType = device.device_type || "Switch";
+  const isRestricted = !isAdmin && isRestrictedRoom(device.room);
 
   const triggerWebhook = async (url: string, action: string) => {
+    if (isRestricted) {
+      toast({
+        title: "Access Restricted",
+        description: "You don't have permission to control this device",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (previewOnly) {
       toast({
         title: "Preview Only",
@@ -176,7 +187,7 @@ export function DeviceListItem({
               variant="ghost"
               className="h-6 sm:h-7 px-1.5 sm:px-2"
               onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookOn, "On"); }}
-              disabled={loading === "On"}
+              disabled={loading === "On" || isRestricted}
             >
               {loading === "On" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Power className="h-3 w-3" />}
             </Button>
@@ -185,7 +196,7 @@ export function DeviceListItem({
               variant="ghost"
               className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
               onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookOff, "Off"); }}
-              disabled={loading === "Off"}
+              disabled={loading === "Off" || isRestricted}
             >
               {loading === "Off" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Off"}
             </Button>
@@ -199,7 +210,7 @@ export function DeviceListItem({
               variant="ghost"
               className="h-6 sm:h-7 px-1.5 sm:px-2"
               onClick={(e) => { e.stopPropagation(); setBrightnessValue(100); triggerWebhook(webhooks.webhook100, "On (100%)"); }}
-              disabled={loading === "On (100%)"}
+              disabled={loading === "On (100%)" || isRestricted}
             >
               {loading === "On (100%)" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Power className="h-3 w-3" />}
             </Button>
@@ -208,7 +219,7 @@ export function DeviceListItem({
               variant="ghost"
               className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
               onClick={(e) => { e.stopPropagation(); setBrightnessValue(0); triggerWebhook(webhooks.webhookOff, "Off"); }}
-              disabled={loading === "Off"}
+              disabled={loading === "Off" || isRestricted}
             >
               {loading === "Off" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Off"}
             </Button>
@@ -221,7 +232,7 @@ export function DeviceListItem({
             variant="ghost"
             className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
             onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookClose, "Close"); }}
-            disabled={loading === "Close"}
+            disabled={loading === "Close" || isRestricted}
           >
             {loading === "Close" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Close"}
           </Button>
@@ -233,7 +244,7 @@ export function DeviceListItem({
             variant="ghost"
             className="h-6 sm:h-7 px-1.5 sm:px-2 text-xs"
             onClick={(e) => { e.stopPropagation(); triggerWebhook(webhooks.webhookRun, "Run"); }}
-            disabled={loading === "Run"}
+            disabled={loading === "Run" || isRestricted}
           >
             {loading === "Run" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Run"}
           </Button>
@@ -259,6 +270,7 @@ export function DeviceListItem({
           max={100}
           step={25}
           className="cursor-pointer"
+          disabled={isRestricted}
         />
         <div className="flex justify-between text-[10px] text-muted-foreground">
           <span>0%</span>

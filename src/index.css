@@ -2,159 +2,159 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Memphis Design System - Modernized
-   Bold, electric colors with playful geometry - "Less is Bore" 
-   Enhanced with smooth transitions and modern UX patterns */
+/* Global Village Coffeehouse Design System
+   Warm, earthy tones with cozy 90s coffeehouse aesthetic
+   Handcrafted feel with organic shapes and textures */
 
 @layer base {
   :root {
-    /* Core Memphis Palette */
-    --background: 60 100% 97%;
-    --foreground: 0 0% 10%;
+    /* Core GVC Palette - Warm & Cozy */
+    --background: 40 33% 96%;
+    --foreground: 25 30% 12%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 10%;
+    --card: 40 40% 98%;
+    --card-foreground: 25 30% 12%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 10%;
+    --popover: 40 40% 98%;
+    --popover-foreground: 25 30% 12%;
 
-    /* Hot Pink Primary */
-    --primary: 330 100% 55%;
-    --primary-foreground: 0 0% 100%;
+    /* Deep Burgundy/Wine Primary */
+    --primary: 350 45% 35%;
+    --primary-foreground: 40 40% 98%;
 
-    /* Electric Blue Secondary */
-    --secondary: 200 100% 50%;
-    --secondary-foreground: 0 0% 100%;
+    /* Forest Green Secondary */
+    --secondary: 145 35% 30%;
+    --secondary-foreground: 40 40% 98%;
 
-    --muted: 45 100% 96%;
-    --muted-foreground: 0 0% 40%;
+    --muted: 35 30% 92%;
+    --muted-foreground: 25 20% 40%;
 
-    /* Bright Yellow Accent */
-    --accent: 50 100% 50%;
-    --accent-foreground: 0 0% 10%;
+    /* Mustard/Goldenrod Accent */
+    --accent: 42 80% 50%;
+    --accent-foreground: 25 30% 12%;
 
-    /* Cherry Red Destructive */
-    --destructive: 0 100% 50%;
-    --destructive-foreground: 0 0% 100%;
+    /* Terracotta Destructive */
+    --destructive: 15 70% 45%;
+    --destructive-foreground: 40 40% 98%;
 
-    --border: 0 0% 85%;
-    --input: 0 0% 85%;
-    --ring: 330 100% 55%;
+    --border: 30 20% 75%;
+    --input: 30 20% 80%;
+    --ring: 350 45% 35%;
 
-    --radius: 0px;
+    --radius: 6px;
 
-    /* Memphis Device Category Colors */
-    --device-lights: 50 100% 50%;
-    --device-lights-foreground: 0 0% 10%;
-    --device-lights-muted: 50 100% 92%;
+    /* Device Category Colors - Earthy GVC Style */
+    --device-lights: 42 80% 50%;
+    --device-lights-foreground: 25 30% 12%;
+    --device-lights-muted: 42 60% 90%;
     
-    --device-climate: 200 100% 50%;
-    --device-climate-foreground: 0 0% 100%;
-    --device-climate-muted: 200 100% 92%;
+    --device-climate: 195 50% 35%;
+    --device-climate-foreground: 40 40% 98%;
+    --device-climate-muted: 195 40% 90%;
     
-    --device-security: 145 100% 40%;
-    --device-security-foreground: 0 0% 100%;
-    --device-security-muted: 145 100% 92%;
+    --device-security: 145 35% 30%;
+    --device-security-foreground: 40 40% 98%;
+    --device-security-muted: 145 30% 90%;
     
-    --device-plugs: 280 100% 60%;
-    --device-plugs-foreground: 0 0% 100%;
-    --device-plugs-muted: 280 100% 92%;
+    --device-plugs: 280 30% 40%;
+    --device-plugs-foreground: 40 40% 98%;
+    --device-plugs-muted: 280 25% 90%;
     
-    --device-pet: 330 100% 55%;
-    --device-pet-foreground: 0 0% 100%;
-    --device-pet-muted: 330 100% 92%;
+    --device-pet: 15 50% 45%;
+    --device-pet-foreground: 40 40% 98%;
+    --device-pet-muted: 15 40% 90%;
 
-    /* Platform Colors - Memphis Style */
-    --platform-smartthings: 200 100% 50%;
-    --platform-whisker: 330 100% 55%;
+    /* Platform Colors - GVC Style */
+    --platform-smartthings: 195 50% 35%;
+    --platform-whisker: 15 50% 45%;
 
-    /* Sidebar - Bold Black */
-    --sidebar-background: 0 0% 5%;
-    --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 50 100% 50%;
-    --sidebar-primary-foreground: 0 0% 10%;
-    --sidebar-accent: 330 100% 55%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 20%;
-    --sidebar-ring: 50 100% 50%;
+    /* Sidebar - Rich Coffee Brown */
+    --sidebar-background: 25 40% 12%;
+    --sidebar-foreground: 40 30% 92%;
+    --sidebar-primary: 42 80% 55%;
+    --sidebar-primary-foreground: 25 30% 12%;
+    --sidebar-accent: 350 45% 45%;
+    --sidebar-accent-foreground: 40 40% 98%;
+    --sidebar-border: 25 30% 22%;
+    --sidebar-ring: 42 80% 55%;
 
-    /* Success color */
-    --success: 145 100% 40%;
-    --success-foreground: 0 0% 100%;
+    /* Success color - Sage Green */
+    --success: 145 35% 35%;
+    --success-foreground: 40 40% 98%;
   }
 
   .dark {
-    /* Dark Memphis - Bold contrast */
-    --background: 0 0% 5%;
-    --foreground: 0 0% 95%;
+    /* Dark GVC - Cozy Evening Coffeehouse */
+    --background: 25 35% 8%;
+    --foreground: 40 25% 90%;
 
-    --card: 0 0% 10%;
-    --card-foreground: 0 0% 95%;
+    --card: 25 30% 12%;
+    --card-foreground: 40 25% 90%;
 
-    --popover: 0 0% 10%;
-    --popover-foreground: 0 0% 95%;
+    --popover: 25 30% 12%;
+    --popover-foreground: 40 25% 90%;
 
-    /* Hot Pink Primary */
-    --primary: 330 100% 60%;
-    --primary-foreground: 0 0% 100%;
+    /* Warm Burgundy Primary */
+    --primary: 350 50% 50%;
+    --primary-foreground: 40 40% 98%;
 
-    /* Electric Blue Secondary */
-    --secondary: 200 100% 55%;
-    --secondary-foreground: 0 0% 100%;
+    /* Forest Green Secondary */
+    --secondary: 145 40% 40%;
+    --secondary-foreground: 40 40% 98%;
 
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 60%;
+    --muted: 25 25% 18%;
+    --muted-foreground: 35 20% 55%;
 
-    /* Bright Yellow Accent */
-    --accent: 50 100% 55%;
-    --accent-foreground: 0 0% 10%;
+    /* Warm Gold Accent */
+    --accent: 42 75% 55%;
+    --accent-foreground: 25 30% 12%;
 
-    /* Cherry Red Destructive */
-    --destructive: 0 100% 55%;
-    --destructive-foreground: 0 0% 100%;
+    /* Terracotta Destructive */
+    --destructive: 15 65% 50%;
+    --destructive-foreground: 40 40% 98%;
 
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 330 100% 60%;
+    --border: 25 25% 25%;
+    --input: 25 25% 25%;
+    --ring: 350 50% 50%;
 
-    /* Memphis Device Category Colors - Dark Mode */
-    --device-lights: 50 100% 55%;
-    --device-lights-foreground: 0 0% 10%;
-    --device-lights-muted: 50 50% 15%;
+    /* Device Category Colors - Dark GVC */
+    --device-lights: 42 75% 55%;
+    --device-lights-foreground: 25 30% 12%;
+    --device-lights-muted: 42 40% 18%;
     
-    --device-climate: 200 100% 55%;
-    --device-climate-foreground: 0 0% 100%;
-    --device-climate-muted: 200 50% 15%;
+    --device-climate: 195 45% 45%;
+    --device-climate-foreground: 40 40% 98%;
+    --device-climate-muted: 195 30% 18%;
     
-    --device-security: 145 100% 45%;
-    --device-security-foreground: 0 0% 100%;
-    --device-security-muted: 145 50% 15%;
+    --device-security: 145 40% 40%;
+    --device-security-foreground: 40 40% 98%;
+    --device-security-muted: 145 25% 18%;
     
-    --device-plugs: 280 100% 65%;
-    --device-plugs-foreground: 0 0% 100%;
-    --device-plugs-muted: 280 50% 15%;
+    --device-plugs: 280 35% 50%;
+    --device-plugs-foreground: 40 40% 98%;
+    --device-plugs-muted: 280 25% 18%;
     
-    --device-pet: 330 100% 60%;
-    --device-pet-foreground: 0 0% 100%;
-    --device-pet-muted: 330 50% 15%;
+    --device-pet: 15 55% 50%;
+    --device-pet-foreground: 40 40% 98%;
+    --device-pet-muted: 15 35% 18%;
 
-    /* Platform Colors - Dark Memphis */
-    --platform-smartthings: 200 100% 55%;
-    --platform-whisker: 330 100% 60%;
+    /* Platform Colors - Dark GVC */
+    --platform-smartthings: 195 45% 45%;
+    --platform-whisker: 15 55% 50%;
 
-    /* Sidebar - Bold Black */
-    --sidebar-background: 0 0% 3%;
-    --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 50 100% 55%;
-    --sidebar-primary-foreground: 0 0% 10%;
-    --sidebar-accent: 330 100% 60%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 15%;
-    --sidebar-ring: 50 100% 55%;
+    /* Sidebar - Deep Espresso */
+    --sidebar-background: 25 40% 6%;
+    --sidebar-foreground: 40 25% 90%;
+    --sidebar-primary: 42 75% 55%;
+    --sidebar-primary-foreground: 25 30% 12%;
+    --sidebar-accent: 350 50% 55%;
+    --sidebar-accent-foreground: 40 40% 98%;
+    --sidebar-border: 25 30% 15%;
+    --sidebar-ring: 42 75% 55%;
 
     /* Success color */
-    --success: 145 100% 45%;
-    --success-foreground: 0 0% 100%;
+    --success: 145 40% 45%;
+    --success-foreground: 40 40% 98%;
   }
 }
 
@@ -205,36 +205,36 @@
 }
 
 @layer utilities {
-  /* Memphis Device Cards with bold borders */
+  /* GVC Device Cards with warm borders */
   .device-card-lights {
     @apply bg-device-lights-muted border-device-lights;
-    border-width: 3px;
+    border-width: 2px;
   }
   
   .device-card-climate {
     @apply bg-device-climate-muted border-device-climate;
-    border-width: 3px;
+    border-width: 2px;
   }
   
   .device-card-security {
     @apply bg-device-security-muted border-device-security;
-    border-width: 3px;
+    border-width: 2px;
   }
   
   .device-card-plugs {
     @apply bg-device-plugs-muted border-device-plugs;
-    border-width: 3px;
+    border-width: 2px;
   }
   
   .device-card-pet {
     @apply bg-device-pet-muted border-device-pet;
-    border-width: 3px;
+    border-width: 2px;
   }
 
-  /* Memphis geometric patterns */
+  /* GVC coffeehouse patterns - subtle & warm */
   .memphis-dots {
-    background-image: radial-gradient(circle, hsl(var(--primary) / 0.12) 2px, transparent 2px);
-    background-size: 24px 24px;
+    background-image: radial-gradient(circle, hsl(var(--primary) / 0.08) 2px, transparent 2px);
+    background-size: 20px 20px;
   }
 
   .memphis-stripes {
@@ -242,41 +242,41 @@
       45deg,
       transparent,
       transparent 10px,
-      hsl(var(--accent) / 0.12) 10px,
-      hsl(var(--accent) / 0.12) 20px
+      hsl(var(--accent) / 0.08) 10px,
+      hsl(var(--accent) / 0.08) 20px
     );
   }
 
   .memphis-zigzag {
-    background-image: linear-gradient(135deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
-      linear-gradient(225deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
-      linear-gradient(45deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%),
-      linear-gradient(315deg, hsl(var(--secondary) / 0.08) 25%, transparent 25%);
-    background-size: 24px 24px;
+    background-image: linear-gradient(135deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(225deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(45deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(315deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%);
+    background-size: 20px 20px;
   }
 
-  /* Modern Memphis shadows with smooth transitions */
+  /* Warm shadows with smooth transitions */
   .memphis-shadow {
-    box-shadow: 4px 4px 0px hsl(var(--foreground));
+    box-shadow: 3px 3px 0px hsl(var(--foreground) / 0.8);
     transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .memphis-shadow:hover {
-    box-shadow: 6px 6px 0px hsl(var(--foreground));
+    box-shadow: 4px 4px 0px hsl(var(--foreground) / 0.8);
   }
 
   .memphis-shadow-primary {
-    box-shadow: 4px 4px 0px hsl(var(--primary));
+    box-shadow: 3px 3px 0px hsl(var(--primary));
     transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .memphis-shadow-secondary {
-    box-shadow: 4px 4px 0px hsl(var(--secondary));
+    box-shadow: 3px 3px 0px hsl(var(--secondary));
     transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .memphis-shadow-accent {
-    box-shadow: 4px 4px 0px hsl(var(--accent));
+    box-shadow: 3px 3px 0px hsl(var(--accent));
     transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
@@ -287,12 +287,12 @@
 
   .card-interactive:hover {
     @apply -translate-y-0.5;
-    box-shadow: 6px 6px 0px hsl(var(--foreground));
+    box-shadow: 4px 4px 0px hsl(var(--foreground) / 0.8);
   }
 
   .card-interactive:active {
     @apply translate-y-0;
-    box-shadow: 2px 2px 0px hsl(var(--foreground));
+    box-shadow: 2px 2px 0px hsl(var(--foreground) / 0.8);
   }
 
   /* Skeleton loading animation */
@@ -326,7 +326,7 @@
 
   /* Glass morphism effect for overlays */
   .glass {
-    @apply bg-background/80 backdrop-blur-md;
+    @apply bg-background/85 backdrop-blur-md;
   }
 
   /* Gradient text */

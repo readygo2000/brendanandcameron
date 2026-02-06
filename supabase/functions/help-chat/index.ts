@@ -145,6 +145,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     let userId: string | null = null;
     let isPreviewOnly = false;
+    let performerName = "Help Chat";
     
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -156,13 +157,17 @@ serve(async (req) => {
       const { data } = await userClient.auth.getUser(token);
       if (data?.user) {
         userId = data.user.id;
-        // Check if user is preview_only
+        // Get user profile for preview_only check and performer name
         const { data: profile } = await supabase
           .from("profiles")
-          .select("preview_only")
+          .select("preview_only, first_name, last_name")
           .eq("user_id", userId)
           .single();
         isPreviewOnly = profile?.preview_only || false;
+        // Build performer name from profile
+        if (profile?.first_name || profile?.last_name) {
+          performerName = [profile.first_name, profile.last_name].filter(Boolean).join(" ");
+        }
       }
     }
 
@@ -234,9 +239,9 @@ serve(async (req) => {
       if (isPreviewOnly && (functionName === "run_automation" || functionName === "control_device")) {
         toolResult = "Sorry, you're in preview-only mode and cannot control devices or run automations. Please ask an administrator for full access.";
       } else if (functionName === "run_automation") {
-        toolResult = await handleRunAutomation(supabase, args.automation_name, userId);
+        toolResult = await handleRunAutomation(supabase, args.automation_name, userId, performerName);
       } else if (functionName === "control_device") {
-        toolResult = await handleControlDevice(supabase, args.device_name, args.action, userId);
+        toolResult = await handleControlDevice(supabase, args.device_name, args.action, userId, performerName);
       } else if (functionName === "list_available_actions") {
         toolResult = await handleListActions(supabase);
       } else {
@@ -298,7 +303,8 @@ serve(async (req) => {
 async function handleRunAutomation(
   supabase: ReturnType<typeof createClient>,
   automationName: string,
-  userId: string | null
+  userId: string | null,
+  performerName: string
 ): Promise<string> {
   try {
     // Find the automation by name (case-insensitive)
@@ -360,7 +366,7 @@ async function handleRunAutomation(
               device_id: action.deviceId,
               action_type: action.actionType,
               automation_id: automation.id,
-              performer_name: `Help Chat: ${automation.name}`,
+              performer_name: performerName,
             });
           }
         } else {
@@ -382,7 +388,8 @@ async function handleControlDevice(
   supabase: ReturnType<typeof createClient>,
   deviceName: string,
   action: string,
-  userId: string | null
+  userId: string | null,
+  performerName: string
 ): Promise<string> {
   try {
     // Find device by name (case-insensitive)
@@ -417,7 +424,7 @@ async function handleControlDevice(
             user_id: userId,
             device_id: device.id,
             action_type: action,
-            performer_name: "Help Chat",
+            performer_name: performerName,
           });
         }
         return `Successfully performed "${action}" on "${device.name}"`;

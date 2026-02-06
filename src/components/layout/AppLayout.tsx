@@ -125,11 +125,11 @@ export function AppLayout({ children }: AppLayoutProps) {
             <div className="flex h-full flex-col">
               {/* Logo */}
               <div className={cn(
-                "flex items-center gap-3 border-b-3 border-foreground bg-accent transition-all duration-300",
+                "flex items-center gap-3 border-b-2 border-foreground/20 bg-accent/50 transition-all duration-300",
                 isCollapsed ? "px-3 py-4 justify-center" : "px-5 py-4"
               )}>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center border-3 border-foreground bg-primary shadow-[3px_3px_0px_hsl(var(--foreground))] transition-transform hover:scale-105">
-                  <Home className="h-5 w-5 text-primary-foreground" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md transition-transform hover:scale-105">
+                  <img src="/favicon.png" alt="Cottage Control" className="h-10 w-10 object-contain" />
                 </div>
                 {!isCollapsed && (
                   <div className="min-w-0 animate-in fade-in-0 slide-in-from-left-2 duration-200">

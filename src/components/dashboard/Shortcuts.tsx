@@ -1,7 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Zap, Power, Play, X, Loader2, Layers } from "lucide-react";
+import { Zap, Power, X, Loader2, Layers } from "lucide-react";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { Automation } from "@/hooks/useAutomations";
 import { useToast } from "@/hooks/use-toast";
@@ -137,11 +136,6 @@ export function Shortcuts({
       <DashboardSection
         title="Shortcuts"
         icon={Zap}
-        badge={
-          <Badge variant="secondary" className="text-xs">
-            {shortcuts.length}/{MAX_SHORTCUTS}
-          </Badge>
-        }
         showDragHandle={showReorderControls}
         onMoveUp={onMoveUp}
         onMoveDown={onMoveDown}
@@ -159,11 +153,6 @@ export function Shortcuts({
     <DashboardSection
       title="Shortcuts"
       icon={Zap}
-      badge={
-        <Badge variant="secondary" className="text-xs">
-          {shortcuts.length}/{MAX_SHORTCUTS}
-        </Badge>
-      }
       showDragHandle={showReorderControls}
       onMoveUp={onMoveUp}
       onMoveDown={onMoveDown}
@@ -200,17 +189,13 @@ export function Shortcuts({
                       {shortcut.automation.name}
                     </span>
                   </div>
-                  {hasMultipleActions ? (
+                  {hasMultipleActions && (
                     <div onClick={(e) => e.stopPropagation()}>
                       <ActionsTooltip 
                         actions={shortcut.automation.actions} 
                         devices={devices}
                       />
                     </div>
-                  ) : (
-                    <span className="text-[10px] sm:text-xs text-muted-foreground">
-                      {shortcut.automation.actions.length} action
-                    </span>
                   )}
                 </Button>
                 
@@ -258,9 +243,6 @@ export function Shortcuts({
                       {shortcut.device.name}
                     </span>
                   </div>
-                  <span className="text-[10px] sm:text-xs text-muted-foreground">
-                    {getActionLabel(shortcut.action_type)}
-                  </span>
                 </Button>
                 
                 <Button

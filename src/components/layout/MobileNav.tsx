@@ -28,7 +28,7 @@ const primaryNavItems = [
 
 // Secondary nav items in more menu
 const secondaryNavItems = [
-  { path: "/automations", label: "Actions", icon: Wand2 },
+  { path: "/automations", label: "Automations", icon: Wand2 },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 

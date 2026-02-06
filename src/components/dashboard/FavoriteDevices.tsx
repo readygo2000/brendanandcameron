@@ -22,6 +22,7 @@ interface FavoriteDevicesProps {
   onAction: (deviceId: string, actionType: string, webhookUrl: string) => Promise<void>;
   loading: boolean;
   previewOnly?: boolean;
+  isAdmin?: boolean;
   showReorderControls?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -38,6 +39,7 @@ export function FavoriteDevices({
   onAction,
   loading,
   previewOnly = false,
+  isAdmin = false,
   showReorderControls,
   onMoveUp,
   onMoveDown,
@@ -75,6 +77,7 @@ export function FavoriteDevices({
             <DeviceListItem
               key={device.id}
               device={device}
+              isAdmin={isAdmin}
               isFavorite={isFavorite(device.id)}
               canFavorite={canAddMore()}
               previewOnly={previewOnly}

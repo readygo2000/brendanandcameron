@@ -5,12 +5,15 @@ import { useShortcuts } from "@/hooks/useShortcuts";
 import { Automation } from "@/hooks/useAutomations";
 import { useToast } from "@/hooks/use-toast";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
+import { isRestrictedRoom } from "@/lib/deviceRestrictions";
 import { DashboardSection } from "./DashboardSection";
 import { ActionsTooltip } from "@/components/automations/ActionsTooltip";
 import { cn } from "@/lib/utils";
+
 interface Device {
   id: string;
   name: string;
+  room?: string | null;
   state: Record<string, unknown>;
   device_type?: string | null;
 }
@@ -20,6 +23,7 @@ interface ShortcutsProps {
   onTriggerAction: (deviceId: string, actionType: string, webhookUrl: string) => Promise<void>;
   manualAutomations: Automation[];
   previewOnly?: boolean;
+  isAdmin?: boolean;
   showReorderControls?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -47,6 +51,7 @@ export function Shortcuts({
   onTriggerAction, 
   manualAutomations,
   previewOnly = false,
+  isAdmin = false,
   showReorderControls,
   onMoveUp,
   onMoveDown,
@@ -100,11 +105,21 @@ export function Shortcuts({
     }
   };
 
-  const runDeviceActionShortcut = async (shortcutId: string, deviceId: string, actionType: string, deviceName: string) => {
+  const runDeviceActionShortcut = async (shortcutId: string, deviceId: string, actionType: string, deviceName: string, deviceRoom?: string | null) => {
     if (previewOnly) {
       toast({
         title: "Preview Only",
         description: "You can view but not control devices in preview mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if device is in a restricted room and user is not admin
+    if (!isAdmin && isRestrictedRoom(deviceRoom)) {
+      toast({
+        title: "Access Restricted",
+        description: "You don't have permission to control this device",
         variant: "destructive",
       });
       return;
@@ -227,7 +242,8 @@ export function Shortcuts({
                     shortcut.id,
                     shortcut.device_id!,
                     shortcut.action_type!,
-                    shortcut.device!.name
+                    shortcut.device!.name,
+                    shortcut.device!.room
                   )}
                   disabled={isRunning}
                 >

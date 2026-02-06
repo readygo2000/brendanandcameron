@@ -15,6 +15,7 @@ import {
   Star
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isRestrictedRoom } from "@/lib/deviceRestrictions";
 import { useToast } from "@/hooks/use-toast";
 import { getWebhooksFromState } from "@/lib/deviceWebhooks";
 
@@ -56,8 +57,18 @@ export function WebhookDeviceCard({
 
   const webhooks = getWebhooksFromState(device.state);
   const deviceType = device.device_type || "Switch";
+  const isRestricted = !isAdmin && isRestrictedRoom(device.room);
 
   const triggerWebhook = async (url: string, action: string) => {
+    if (isRestricted) {
+      toast({
+        title: "Access Restricted",
+        description: "You don't have permission to control this device",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (previewOnly) {
       toast({
         title: "Preview Only",
@@ -197,7 +208,7 @@ export function WebhookDeviceCard({
               variant="outline"
               className="flex-1"
               onClick={() => triggerWebhook(webhooks.webhookOn, "On")}
-              disabled={loading === "On"}
+              disabled={loading === "On" || isRestricted}
             >
               {loading === "On" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4 mr-1" />}
               On
@@ -207,7 +218,7 @@ export function WebhookDeviceCard({
               variant="outline"
               className="flex-1"
               onClick={() => triggerWebhook(webhooks.webhookOff, "Off")}
-              disabled={loading === "Off"}
+              disabled={loading === "Off" || isRestricted}
             >
               {loading === "Off" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4 mr-1" />}
               Off
@@ -227,7 +238,7 @@ export function WebhookDeviceCard({
                   setBrightnessValue(100);
                   triggerWebhook(webhooks.webhook100, "On (100%)");
                 }}
-                disabled={loading === "On (100%)"}
+                disabled={loading === "On (100%)" || isRestricted}
               >
                 {loading === "On (100%)" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4 mr-1" />}
                 On
@@ -240,7 +251,7 @@ export function WebhookDeviceCard({
                   setBrightnessValue(0);
                   triggerWebhook(webhooks.webhookOff, "Off");
                 }}
-                disabled={loading === "Off"}
+                disabled={loading === "Off" || isRestricted}
               >
                 {loading === "Off" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4 mr-1" />}
                 Off
@@ -258,6 +269,7 @@ export function WebhookDeviceCard({
                 max={100}
                 step={25}
                 className="cursor-pointer"
+                disabled={isRestricted}
               />
               <div className="flex justify-between text-[10px] text-muted-foreground">
                 <span>0%</span>
@@ -278,7 +290,7 @@ export function WebhookDeviceCard({
               variant="outline"
               className="w-full"
               onClick={() => triggerWebhook(webhooks.webhookClose, "Close")}
-              disabled={loading === "Close"}
+              disabled={loading === "Close" || isRestricted}
             >
               {loading === "Close" ? <Loader2 className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4 mr-1" />}
               Close Garage
@@ -294,7 +306,7 @@ export function WebhookDeviceCard({
               variant="outline"
               className="w-full"
               onClick={() => triggerWebhook(webhooks.webhookRun, "Run")}
-              disabled={loading === "Run"}
+              disabled={loading === "Run" || isRestricted}
             >
               {loading === "Run" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Cat className="h-4 w-4 mr-1" />}
               Run Litter Box

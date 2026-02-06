@@ -21,6 +21,7 @@ import { usePreviewOnly } from "@/hooks/usePreviewOnly";
 import { Session } from "@supabase/supabase-js";
 import { PendingApproval } from "@/components/auth/PendingApproval";
 import { getWebhookUrlForAction } from "@/lib/deviceWebhooks";
+import { isRestrictedRoom } from "@/lib/deviceRestrictions";
 import { Button } from "@/components/ui/button";
 import { Settings2 } from "lucide-react";
 
@@ -195,6 +196,16 @@ const Index = () => {
     const device = devices.find(d => d.id === deviceId);
     if (!device) return;
 
+    // Block non-admins from controlling devices in restricted rooms
+    if (!isAdmin && isRestrictedRoom(device.room)) {
+      toast({
+        title: "Access Restricted",
+        description: "You don't have permission to control this device",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const webhookUrl = getWebhookUrlForAction(device.state, actionType);
 
     if (webhookUrl) {
@@ -255,6 +266,7 @@ const Index = () => {
             onAction={handleWebhookAction}
             loading={favoritesLoading}
             previewOnly={isPreviewOnly}
+            isAdmin={isAdmin}
             showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}
@@ -270,6 +282,7 @@ const Index = () => {
             onTriggerAction={handleWebhookAction}
             manualAutomations={isPreviewMode ? [] : manualAutomations}
             previewOnly={isPreviewOnly}
+            isAdmin={isAdmin}
             showReorderControls={showReorder}
             onMoveUp={() => moveSection(sectionKey, 'up')}
             onMoveDown={() => moveSection(sectionKey, 'down')}

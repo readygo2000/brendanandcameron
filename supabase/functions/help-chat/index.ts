@@ -196,6 +196,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     let userId: string | null = null;
     let isPreviewOnly = false;
+    let isAdmin = false;
     let performerName = "Help Chat";
     
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -209,16 +210,27 @@ serve(async (req) => {
       if (data?.user) {
         userId = data.user.id;
         // Get user profile for preview_only check and performer name
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("preview_only, first_name, last_name")
-          .eq("user_id", userId)
-          .single();
+        const [profileResult, rolesResult] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("preview_only, first_name, last_name")
+            .eq("user_id", userId)
+            .single(),
+          supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", userId)
+        ]);
+        
+        const profile = profileResult.data;
         isPreviewOnly = profile?.preview_only || false;
         // Build performer name from profile
         if (profile?.first_name || profile?.last_name) {
           performerName = [profile.first_name, profile.last_name].filter(Boolean).join(" ");
         }
+        
+        // Check if user is admin
+        isAdmin = rolesResult.data?.some(r => r.role === 'admin') ?? false;
       }
     }
 
@@ -308,9 +320,9 @@ serve(async (req) => {
       if (isPreviewOnly && (functionName === "run_automation" || functionName === "control_device")) {
         toolResult = "Sorry, you're in preview-only mode and cannot control devices or run automations. Please ask an administrator for full access.";
       } else if (functionName === "run_automation") {
-        toolResult = await handleRunAutomation(supabase, args.automation_name, userId, performerName);
+        toolResult = await handleRunAutomation(supabase, args.automation_name, userId, performerName, isAdmin);
       } else if (functionName === "control_device") {
-        toolResult = await handleControlDevice(supabase, args.device_name, args.action, userId, performerName);
+        toolResult = await handleControlDevice(supabase, args.device_name, args.action, userId, performerName, isAdmin);
       } else if (functionName === "list_available_actions") {
         toolResult = await handleListActions(supabase);
       } else {
@@ -369,11 +381,22 @@ serve(async (req) => {
   }
 });
 
+// Rooms that are restricted to admin-only access
+const RESTRICTED_ROOMS = ["Master Bedroom", "Master Bathroom"];
+
+function isRestrictedRoom(room: string | null | undefined): boolean {
+  if (!room) return false;
+  return RESTRICTED_ROOMS.some(
+    restricted => room.toLowerCase() === restricted.toLowerCase()
+  );
+}
+
 async function handleRunAutomation(
   supabase: ReturnType<typeof createClient>,
   automationName: string,
   userId: string | null,
-  performerName: string
+  performerName: string,
+  isAdmin: boolean
 ): Promise<string> {
   try {
     // Find the automation by name (case-insensitive)
@@ -394,11 +417,11 @@ async function handleRunAutomation(
 
     const automation = automations[0] as Automation;
     
-    // Get devices for this automation
+    // Get devices for this automation (including room for restriction check)
     const deviceIds = automation.actions.map((a: AutomationAction) => a.deviceId);
     const { data: devices, error: devicesError } = await supabase
       .from("devices")
-      .select("id, name, state")
+      .select("id, name, state, room")
       .in("id", deviceIds);
 
     if (devicesError) {
@@ -406,14 +429,21 @@ async function handleRunAutomation(
       return `Error fetching devices: ${devicesError.message}`;
     }
 
-    const deviceMap = new Map((devices || []).map((d: Device) => [d.id, d]));
+    const deviceMap = new Map((devices || []).map((d: Device & { room?: string | null }) => [d.id, d]));
     const results: string[] = [];
+    const skippedDevices: string[] = [];
 
     // Execute each action
     for (const action of automation.actions) {
-      const device = deviceMap.get(action.deviceId);
+      const device = deviceMap.get(action.deviceId) as (Device & { room?: string | null }) | undefined;
       if (!device) {
         results.push(`Device not found for action`);
+        continue;
+      }
+
+      // Check if device is in a restricted room for non-admins
+      if (!isAdmin && isRestrictedRoom(device.room)) {
+        skippedDevices.push(device.name);
         continue;
       }
 
@@ -446,7 +476,13 @@ async function handleRunAutomation(
       }
     }
 
-    return `Ran automation "${automation.name}":\n${results.join("\n")}`;
+    // Build response message
+    let response = `Ran automation "${automation.name}":\n${results.join("\n")}`;
+    if (skippedDevices.length > 0) {
+      response += `\n\n⚠️ Skipped devices in restricted locations (Master Bedroom/Bathroom): ${skippedDevices.join(", ")}`;
+    }
+
+    return response;
   } catch (err) {
     console.error("Error running automation:", err);
     return `Error running automation: ${err instanceof Error ? err.message : "Unknown error"}`;
@@ -458,13 +494,14 @@ async function handleControlDevice(
   deviceName: string,
   action: string,
   userId: string | null,
-  performerName: string
+  performerName: string,
+  isAdmin: boolean
 ): Promise<string> {
   try {
-    // Find device by name (case-insensitive)
+    // Find device by name (case-insensitive), include room for restriction check
     const { data: devices, error: deviceError } = await supabase
       .from("devices")
-      .select("id, name, device_type, state")
+      .select("id, name, device_type, state, room")
       .ilike("name", `%${deviceName}%`);
 
     if (deviceError) {
@@ -476,7 +513,13 @@ async function handleControlDevice(
       return `No device found matching "${deviceName}". Use list_available_actions to see available devices.`;
     }
 
-    const device = devices[0] as Device;
+    const device = devices[0] as Device & { room?: string | null };
+    
+    // Check if device is in a restricted room for non-admins
+    if (!isAdmin && isRestrictedRoom(device.room)) {
+      return `Sorry, you don't have permission to control "${device.name}" because it's in a restricted location (${device.room}).`;
+    }
+
     const webhookUrl = getWebhookForAction(device, action);
 
     if (!webhookUrl) {

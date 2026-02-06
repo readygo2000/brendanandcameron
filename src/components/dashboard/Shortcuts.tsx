@@ -84,16 +84,43 @@ export function Shortcuts({
 
     setRunningShortcut(shortcutId);
     try {
+      const skippedDevices: string[] = [];
+      let executedCount = 0;
+
       for (const action of automation.actions) {
+        const device = devices.find(d => d.id === action.deviceId);
+        
+        // Check if this device is in a restricted room for non-admins
+        if (!isAdmin && device && isRestrictedRoom(device.room)) {
+          skippedDevices.push(device.name);
+          continue;
+        }
+
         const webhookUrl = getWebhookForAction(action.deviceId, action.actionType);
         if (webhookUrl) {
           await onTriggerAction(action.deviceId, action.actionType, webhookUrl);
+          executedCount++;
         }
       }
-      toast({
-        title: "Shortcut Complete",
-        description: `"${automation.name}" has been executed`,
-      });
+
+      // Show appropriate feedback based on what happened
+      if (skippedDevices.length > 0 && executedCount > 0) {
+        toast({
+          title: "Shortcut Partially Complete",
+          description: `"${automation.name}" executed. Skipped restricted devices: ${skippedDevices.join(", ")}`,
+        });
+      } else if (skippedDevices.length > 0 && executedCount === 0) {
+        toast({
+          title: "Shortcut Not Executed",
+          description: `All devices in "${automation.name}" are in restricted locations`,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Shortcut Complete",
+          description: `"${automation.name}" has been executed`,
+        });
+      }
     } catch (error) {
       toast({
         title: "Error",

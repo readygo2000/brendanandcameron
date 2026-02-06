@@ -79,7 +79,7 @@ export default function Automations() {
     toggleAutomation 
   } = useAutomations();
 
-  const { settings: userSettings, updateDeviceViewMode } = useUserSettings(session?.user?.id);
+  const { settings: userSettings, updateDeviceViewMode, updatePageSize } = useUserSettings(session?.user?.id);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -145,7 +145,10 @@ export default function Automations() {
   });
 
   // Pagination
-  const pagination = usePagination(filteredAutomations, { initialPageSize: 10 });
+  const pagination = usePagination(filteredAutomations, { 
+    initialPageSize: userSettings.page_size,
+    onPageSizeChange: updatePageSize,
+  });
 
   // Get scheduled automations for selected calendar date
   const scheduledAutomations = automations.filter(a => a.trigger_type === 'scheduled');

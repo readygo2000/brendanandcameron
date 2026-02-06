@@ -20,12 +20,14 @@ interface UserSettings {
   device_view_mode: DeviceViewMode;
   dashboard_section_order: DashboardSection[];
   default_landing_page: LandingPage;
+  page_size: number;
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
   device_view_mode: "tile",
   dashboard_section_order: FALLBACK_SECTION_ORDER,
   default_landing_page: "dashboard",
+  page_size: 10,
 };
 
 async function fetchDefaultDashboardOrder(): Promise<DashboardSection[]> {
@@ -68,7 +70,7 @@ export function useUserSettings(userId: string | undefined) {
     try {
       const { data, error } = await supabase
         .from('user_settings')
-        .select('device_view_mode, dashboard_section_order, default_landing_page')
+        .select('device_view_mode, dashboard_section_order, default_landing_page, page_size')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -89,6 +91,7 @@ export function useUserSettings(userId: string | undefined) {
           device_view_mode: (data.device_view_mode as DeviceViewMode) || "tile",
           dashboard_section_order: sectionOrder,
           default_landing_page: (data.default_landing_page as LandingPage) || "dashboard",
+          page_size: data.page_size ?? 10,
         });
       } else {
         // New user - fetch admin-configured default order
@@ -209,12 +212,46 @@ export function useUserSettings(userId: string | undefined) {
     }
   };
 
+  const updatePageSize = async (size: number): Promise<{ success: boolean; error?: string }> => {
+    if (!userId) return { success: false, error: 'Not authenticated' };
+
+    try {
+      const { data: existing } = await supabase
+        .from('user_settings')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (existing) {
+        const { error } = await supabase
+          .from('user_settings')
+          .update({ page_size: size })
+          .eq('user_id', userId);
+
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('user_settings')
+          .insert({ user_id: userId, page_size: size });
+
+        if (error) throw error;
+      }
+
+      setSettings(prev => ({ ...prev, page_size: size }));
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating page size:', error);
+      return { success: false, error: 'Failed to save preference' };
+    }
+  };
+
   return {
     settings,
     loading,
     updateDeviceViewMode,
     updateDashboardSectionOrder,
     updateDefaultLandingPage,
+    updatePageSize,
     refetch: fetchSettings,
   };
 }

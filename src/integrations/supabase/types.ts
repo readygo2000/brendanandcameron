@@ -514,6 +514,7 @@ export type Database = {
           default_landing_page: string
           device_view_mode: string
           id: string
+          page_size: number
           updated_at: string
           user_id: string
         }
@@ -523,6 +524,7 @@ export type Database = {
           default_landing_page?: string
           device_view_mode?: string
           id?: string
+          page_size?: number
           updated_at?: string
           user_id: string
         }
@@ -532,6 +534,7 @@ export type Database = {
           default_landing_page?: string
           device_view_mode?: string
           id?: string
+          page_size?: number
           updated_at?: string
           user_id?: string
         }

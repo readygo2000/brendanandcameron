@@ -130,7 +130,10 @@ export function TransitGuideSection({ isAdmin }: TransitGuideSectionProps) {
         <CardContent className="pt-0 pb-3">
           <div 
             className="prose prose-sm max-w-none text-muted-foreground [&_a]:text-primary [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-2 [&_a]:font-medium [&_a:hover]:text-primary/80"
-            dangerouslySetInnerHTML={{ __html: replaceVariables(guide.content, variableValues) }}
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(replaceVariables(guide.content, variableValues), {
+              ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre', 'span', 'div'],
+              ALLOWED_ATTR: ['href', 'target', 'rel', 'class'],
+            }) }}
           />
         </CardContent>
       )}

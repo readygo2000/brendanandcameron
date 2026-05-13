@@ -107,14 +107,14 @@ export function useAutomations() {
 
   const updateAutomation = useCallback(async (id: string, updates: Partial<Omit<Automation, 'id' | 'created_by' | 'created_at' | 'updated_at'>>) => {
     try {
-      const updateData: Record<string, unknown> = { ...updates };
+      const updateData = { ...updates } as Partial<Automation> & { actions?: Json };
       if (updates.actions) {
         updateData.actions = updates.actions as unknown as Json;
       }
 
       const { error } = await supabase
         .from('automations')
-        .update(updateData)
+        .update(updateData as never)
         .eq('id', id);
 
       if (error) throw error;

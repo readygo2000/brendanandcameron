@@ -107,7 +107,7 @@ export function useAutomations() {
 
   const updateAutomation = useCallback(async (id: string, updates: Partial<Omit<Automation, 'id' | 'created_by' | 'created_at' | 'updated_at'>>) => {
     try {
-      const updateData = { ...updates } as Partial<Automation> & { actions?: Json };
+      const updateData: Record<string, unknown> = { ...updates };
       if (updates.actions) {
         updateData.actions = updates.actions as unknown as Json;
       }

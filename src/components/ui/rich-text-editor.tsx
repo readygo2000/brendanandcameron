@@ -1,4 +1,5 @@
 import { useRef, useCallback, useEffect } from "react";
+import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -338,6 +339,11 @@ export function RichTextContent({
     );
   }
 
+  const sanitized = DOMPurify.sanitize(processedContent, {
+    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre', 'span', 'div'],
+    ALLOWED_ATTR: ['href', 'target', 'rel', 'class'],
+  });
+
   return (
     <div
       className={cn(
@@ -349,7 +355,7 @@ export function RichTextContent({
         "[&_a]:text-primary [&_a]:underline [&_a]:decoration-2 [&_a]:underline-offset-2 [&_a]:font-medium [&_a:hover]:text-primary/80",
         className
       )}
-      dangerouslySetInnerHTML={{ __html: processedContent }}
+      dangerouslySetInnerHTML={{ __html: sanitized }}
     />
   );
 }

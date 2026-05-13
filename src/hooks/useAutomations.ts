@@ -114,7 +114,7 @@ export function useAutomations() {
 
       const { error } = await supabase
         .from('automations')
-        .update(updateData)
+        .update(updateData as never)
         .eq('id', id);
 
       if (error) throw error;

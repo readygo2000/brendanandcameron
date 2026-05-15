@@ -20,7 +20,9 @@ import {
   Settings2,
   LayoutDashboard,
   Activity,
+  LogOut,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";

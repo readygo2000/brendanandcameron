@@ -20,7 +20,9 @@ import {
   Settings2,
   LayoutDashboard,
   Activity,
+  LogOut,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Session } from "@supabase/supabase-js";
 import { UserManagement } from "@/components/admin/UserManagement";
@@ -285,6 +287,23 @@ export default function Settings() {
                 <span className="text-sm text-muted-foreground">Email</span>
                 <span className="text-sm font-medium truncate max-w-[200px]">{session.user.email}</span>
               </div>
+            </div>
+            <div className="border-t mt-4 pt-4">
+              <Button
+                variant="outline"
+                className="w-full justify-center gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={async () => {
+                  const { error } = await supabase.auth.signOut();
+                  if (error) {
+                    toast({ title: "Error signing out", description: error.message, variant: "destructive" });
+                  } else {
+                    navigate("/auth");
+                  }
+                }}
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </Button>
             </div>
           </CardContent>
         </Card>

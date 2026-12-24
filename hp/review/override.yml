@@ -1,0 +1,9 @@
+services:
+  rest:
+    environment:
+      PGRST_DB_SCHEMAS: cottage_review
+      PGRST_DB_EXTRA_SEARCH_PATH: cottage_review
+  web:
+    volumes:
+      - ./review/site:/usr/share/nginx/html:ro
+      - ./review/nginx.conf:/etc/nginx/conf.d/default.conf:ro

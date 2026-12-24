@@ -1,0 +1,69 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+read "email?Enter the Google email verified in the HP preview to grant it Cottage Control admin access: "
+[[ "${email:l}" == __CC_ADMIN__ ]] || { echo 'Email does not match the verified preview account. No change.'; exit 1; }
+ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$(cat <<'REMOTE'
+set -eu
+test "$(hostname -s)" = __CC_HOST__
+cd "$HOME/cottage-stage/hp"
+test -f ../.private-preview
+test -f google/client.env
+sudo -v
+sudo -n timeout 45s docker exec -i cottage-stage-db-1 psql -X -w -v ON_ERROR_STOP=1 -U postgres -d postgres -1 -f - <<'SQL'
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='20s';
+\x on
+WITH expected AS (SELECT '__CC_ADMIN__'::text AS address)
+SELECT u.id IS NOT NULL AS account_found,
+       u.email_confirmed_at IS NOT NULL AS confirmed,
+       i.user_id IS NOT NULL AS google_linked,
+       lower(i.identity_data->>'email')=e.address AS google_email_matches,
+       i.identity_data->>'email_verified'='true' AS google_verified,
+       p.id IS NOT NULL AS profile_found,
+       lower(p.email)=e.address AS profile_email_matches
+FROM expected e LEFT JOIN auth.users u ON lower(u.email)=e.address
+LEFT JOIN auth.identities i ON i.user_id=u.id AND i.provider='google'
+LEFT JOIN public.profiles p ON p.user_id=u.id;
+DO $setup$
+DECLARE
+  target uuid;
+  address CONSTANT text := '__CC_ADMIN__';
+BEGIN
+  SELECT u.id INTO STRICT target
+    FROM auth.users u
+    WHERE lower(u.email)=address
+      AND u.email_confirmed_at IS NOT NULL AND u.deleted_at IS NULL
+      AND (u.banned_until IS NULL OR u.banned_until < now())
+      AND EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id=u.id
+          AND i.provider='google' AND lower(i.identity_data->>'email')=address
+          AND i.identity_data->>'email_verified'='true')
+    FOR UPDATE OF u;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE role='admin' AND user_id<>target)
+     OR EXISTS (SELECT 1 FROM public.devices)
+     OR EXISTS (SELECT 1 FROM public.automations) THEN
+    RAISE EXCEPTION 'Expected a fresh private preview. No change.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.profiles p WHERE lower(p.email)=address
+             AND p.user_id IS DISTINCT FROM target) THEN
+    RAISE EXCEPTION 'Conflicting profile. No changes made.';
+  END IF;
+  INSERT INTO public.profiles (user_id,email,approved)
+    VALUES (target,address,false) ON CONFLICT (user_id) DO NOTHING;
+  PERFORM 1 FROM public.profiles p WHERE p.user_id=target AND lower(p.email)=address FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Profile email mismatch. No changes made.';
+  END IF;
+  INSERT INTO public.user_roles(user_id,role) VALUES(target,'admin')
+    ON CONFLICT(user_id,role) DO NOTHING;
+  UPDATE public.profiles SET approved=true WHERE user_id=target AND NOT approved;
+  IF NOT public.has_role(target,'admin') OR NOT EXISTS (
+    SELECT 1 FROM public.profiles WHERE user_id=target AND approved AND NOT preview_only
+    AND (access_expires_at IS NULL OR access_expires_at>now())
+  ) THEN RAISE EXCEPTION 'Admin verification failed. Rolling back.'; END IF;
+END;
+$setup$;
+SQL
+echo 'Cottage Control admin verified on the HP. Device controls remain disabled.'
+REMOTE
+)"

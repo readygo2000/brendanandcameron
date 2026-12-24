@@ -1,0 +1,21 @@
+services:
+  pilot:
+    image: python:3.12-slim
+    command: ["python","-B","/api.py"]
+    restart: unless-stopped
+    user: "${PILOT_USER:?missing uid}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./pilot/api.py:/api.py:ro
+      - ./pilot/config.json:/run/pilot.json:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health',timeout=3)"]
+      interval: 6s
+      timeout: 5s
+      retries: 6
+  web:
+    volumes:
+      - ./pilot/site:/usr/share/nginx/html:ro
+      - ./pilot/nginx.conf:/etc/nginx/conf.d/default.conf:ro

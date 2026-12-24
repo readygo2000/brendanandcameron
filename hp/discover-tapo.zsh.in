@@ -1,0 +1,11 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+set -o pipefail
+cd "${0:A:h}"
+remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd ~/cottage-stage/hp; test -f ../.private-preview; umask 077;'
+COPYFILE_DISABLE=1 tar --no-xattrs -C hp -cf - tapo/{Dockerfile,.dockerignore,run.sh,discover.py,expected.json} | ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote tar -xf -"
+case "${1:-scan}" in
+  scan|test-switch) ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$remote bash tapo/run.sh ${1:-scan}" ;;
+  *) exit 2 ;;
+esac

@@ -1,0 +1,25 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+set -o pipefail
+cd "${0:A:h}"
+grep -lF COTTAGE_STAGE_ANON_PLACEHOLDER dist/assets/*.js >/dev/null
+if grep -riEl 'lovable|supabase\.co' dist; then
+  echo 'Hosted service reference found. Stopping before transfer.'
+  exit 1
+fi
+echo 'Sending the private preview to __CC_HOST__.'
+COPYFILE_DISABLE=1 tar --no-xattrs -cf - hp/compose.yml hp/volumes/db/*.sql hp/.env.example hp/utils/generate-keys.sh hp/nginx.conf hp/stage.sh dist supabase/migrations/*.sql |
+  ssh -o StrictHostKeyChecking=yes __CC_HOST__ 'set -eu
+    test "$(hostname -s)" = __CC_HOST__
+    umask 077
+    if [ ! -d "$HOME/cottage-stage" ]; then
+      mkdir "$HOME/cottage-stage"
+      touch "$HOME/cottage-stage/.private-preview"
+    fi
+    cd "$HOME/cottage-stage"
+    test -f .private-preview
+    tar -xf -'
+ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ 'cd ~/cottage-stage/hp && bash stage.sh'
+echo 'Keep Terminal open and visit http://127.0.0.1:8787/auth in your Mac browser. Control-C closes the tunnel.'
+exec ssh -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8787:127.0.0.1:8787 __CC_HOST__

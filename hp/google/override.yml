@@ -1,0 +1,11 @@
+services:
+  auth:
+    environment:
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: "true"
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${TEST_GOOGLE_ID:?Missing Google ID}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${TEST_GOOGLE_SECRET:?Missing Google secret}
+  web:
+    volumes:
+      - ./google/site:/usr/share/nginx/html:ro
+      - ./google/nginx.conf:/etc/nginx/conf.d/default.conf:ro

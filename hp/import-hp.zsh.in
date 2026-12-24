@@ -1,0 +1,34 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+set -o pipefail
+cd "${0:A:h}"
+py="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3"
+[[ -x "$py" ]] || py=python3
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+umask 077
+"$py" hp/import_preview.py test > "$tmp/test.sql"
+"$py" hp/import_preview.py commit > "$tmp/commit.sql"
+sed '$d' "$tmp/test.sql" > "$tmp/body"
+sed '$d' "$tmp/commit.sql" | cmp - "$tmp/body"
+echo 'Validated __CC_RECORDS__ records and __CC_ACTIONS__ action links. Uploading the sanitized preview only.'
+remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd "$HOME/cottage-stage/hp"; test -f ../.private-preview; test -f google/client.env; umask 077;'
+stage=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$tmp" -cf - test.sql commit.sql | ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote"'
+dir=$(mktemp -d import.XXXXXXXX)
+tar -xf - -C "$dir"
+echo "$dir"')
+[[ "$stage" =~ '^import\.[a-zA-Z0-9]{8}$' ]] || { echo 'Unexpected server response. Stopping.'; exit 1; }
+ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$remote cd $stage; $(cat <<'REMOTE'
+trap 'rm -f test.sql commit.sql; cd ..; rmdir "$dir"' EXIT
+dir=${PWD##*/}
+sudo -v
+test "$(sudo -n docker port cottage-stage-web-1 80/tcp)" = '127.0.0.1:8787'
+test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:8787/rest/v1/)" = 403
+for mode in test commit; do
+  echo "Preview import ($mode)"
+  sudo -n timeout 90s docker exec -i cottage-stage-db-1 psql -X -w -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U postgres -d postgres -f - < "$mode.sql"
+done
+echo 'HP preview import verified. __CC_RECORDS__ records, __CC_ACTIONS__ linked actions, 0 enabled automations.'
+REMOTE
+)"

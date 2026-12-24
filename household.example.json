@@ -1,0 +1,52 @@
+{
+  "host": "preview-box",
+  "interface": "eth0",
+  "address": "10.20.30.5/24",
+  "admin": "owner@example.invalid",
+  "lamps": {
+    "Sample Lamp": "00000000-0000-0000-0000-000000000001"
+  },
+  "switches": [
+    {
+      "name": "Example Switch",
+      "id": "00000000-0000-0000-0000-000000000002",
+      "dimmer": true
+    }
+  ],
+  "pilot": "Sample Lamp",
+  "probe": "Sample Lamp",
+  "test_switch": "Example Switch",
+  "excluded": [],
+  "stops": [
+    [
+      "bus",
+      "123",
+      "22",
+      "northbound"
+    ]
+  ],
+  "snapshot": {
+    "date": "2026-01-01",
+    "counts": {
+      "devices": 2,
+      "automations": 1,
+      "device_options": 2,
+      "guide_sections": 1,
+      "transit_guide": 1,
+      "transit_stops": 1,
+      "app_settings": 3
+    },
+    "digests": {
+      "devices": "0000000000000000000000000000000000000000000000000000000000000000",
+      "automations": "0000000000000000000000000000000000000000000000000000000000000000",
+      "device_options": "0000000000000000000000000000000000000000000000000000000000000000",
+      "guide_sections": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transit_guide": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transit_stops": "0000000000000000000000000000000000000000000000000000000000000000",
+      "app_settings": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "redactions": 0,
+    "actions": 1,
+    "visible_actions": 1
+  }
+}

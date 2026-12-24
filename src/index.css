@@ -1,0 +1,429 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global Village Coffeehouse Design System
+   Warm, earthy tones with cozy 90s coffeehouse aesthetic
+   Handcrafted feel with organic shapes and textures */
+
+@layer base {
+  :root {
+    /* Core GVC Palette - Warm & Cozy */
+    --background: 40 33% 96%;
+    --foreground: 25 30% 12%;
+
+    --card: 40 40% 98%;
+    --card-foreground: 25 30% 12%;
+
+    --popover: 40 40% 98%;
+    --popover-foreground: 25 30% 12%;
+
+    /* Deep Burgundy/Wine Primary */
+    --primary: 350 45% 35%;
+    --primary-foreground: 40 40% 98%;
+
+    /* Forest Green Secondary */
+    --secondary: 145 35% 30%;
+    --secondary-foreground: 40 40% 98%;
+
+    --muted: 35 30% 92%;
+    --muted-foreground: 25 20% 40%;
+
+    /* Mustard/Goldenrod Accent */
+    --accent: 42 80% 50%;
+    --accent-foreground: 25 30% 12%;
+
+    /* Terracotta Destructive */
+    --destructive: 15 70% 45%;
+    --destructive-foreground: 40 40% 98%;
+
+    --border: 30 20% 75%;
+    --input: 30 20% 80%;
+    --ring: 350 45% 35%;
+
+    --radius: 6px;
+
+    /* Device Category Colors - Earthy GVC Style */
+    --device-lights: 42 80% 50%;
+    --device-lights-foreground: 25 30% 12%;
+    --device-lights-muted: 42 60% 90%;
+    
+    --device-climate: 195 50% 35%;
+    --device-climate-foreground: 40 40% 98%;
+    --device-climate-muted: 195 40% 90%;
+    
+    --device-security: 145 35% 30%;
+    --device-security-foreground: 40 40% 98%;
+    --device-security-muted: 145 30% 90%;
+    
+    --device-plugs: 280 30% 40%;
+    --device-plugs-foreground: 40 40% 98%;
+    --device-plugs-muted: 280 25% 90%;
+    
+    --device-pet: 15 50% 45%;
+    --device-pet-foreground: 40 40% 98%;
+    --device-pet-muted: 15 40% 90%;
+
+    /* Platform Colors - GVC Style */
+    --platform-smartthings: 195 50% 35%;
+    --platform-whisker: 15 50% 45%;
+
+    /* Sidebar - Rich Coffee Brown */
+    --sidebar-background: 25 40% 12%;
+    --sidebar-foreground: 40 30% 92%;
+    --sidebar-primary: 42 80% 55%;
+    --sidebar-primary-foreground: 25 30% 12%;
+    --sidebar-accent: 350 45% 45%;
+    --sidebar-accent-foreground: 40 40% 98%;
+    --sidebar-border: 25 30% 22%;
+    --sidebar-ring: 42 80% 55%;
+
+    /* Success color - Sage Green */
+    --success: 145 35% 35%;
+    --success-foreground: 40 40% 98%;
+  }
+
+  .dark {
+    /* Dark GVC - Cozy Evening Coffeehouse */
+    --background: 25 35% 8%;
+    --foreground: 40 25% 90%;
+
+    --card: 25 30% 12%;
+    --card-foreground: 40 25% 90%;
+
+    --popover: 25 30% 12%;
+    --popover-foreground: 40 25% 90%;
+
+    /* Warm Burgundy Primary */
+    --primary: 350 50% 50%;
+    --primary-foreground: 40 40% 98%;
+
+    /* Forest Green Secondary */
+    --secondary: 145 40% 40%;
+    --secondary-foreground: 40 40% 98%;
+
+    --muted: 25 25% 18%;
+    --muted-foreground: 35 20% 55%;
+
+    /* Warm Gold Accent */
+    --accent: 42 75% 55%;
+    --accent-foreground: 25 30% 12%;
+
+    /* Terracotta Destructive */
+    --destructive: 15 65% 50%;
+    --destructive-foreground: 40 40% 98%;
+
+    --border: 25 25% 25%;
+    --input: 25 25% 25%;
+    --ring: 350 50% 50%;
+
+    /* Device Category Colors - Dark GVC */
+    --device-lights: 42 75% 55%;
+    --device-lights-foreground: 25 30% 12%;
+    --device-lights-muted: 42 40% 18%;
+    
+    --device-climate: 195 45% 45%;
+    --device-climate-foreground: 40 40% 98%;
+    --device-climate-muted: 195 30% 18%;
+    
+    --device-security: 145 40% 40%;
+    --device-security-foreground: 40 40% 98%;
+    --device-security-muted: 145 25% 18%;
+    
+    --device-plugs: 280 35% 50%;
+    --device-plugs-foreground: 40 40% 98%;
+    --device-plugs-muted: 280 25% 18%;
+    
+    --device-pet: 15 55% 50%;
+    --device-pet-foreground: 40 40% 98%;
+    --device-pet-muted: 15 35% 18%;
+
+    /* Platform Colors - Dark GVC */
+    --platform-smartthings: 195 45% 45%;
+    --platform-whisker: 15 55% 50%;
+
+    /* Sidebar - Deep Espresso */
+    --sidebar-background: 25 40% 6%;
+    --sidebar-foreground: 40 25% 90%;
+    --sidebar-primary: 42 75% 55%;
+    --sidebar-primary-foreground: 25 30% 12%;
+    --sidebar-accent: 350 50% 55%;
+    --sidebar-accent-foreground: 40 40% 98%;
+    --sidebar-border: 25 30% 15%;
+    --sidebar-ring: 42 75% 55%;
+
+    /* Success color */
+    --success: 145 40% 45%;
+    --success-foreground: 40 40% 98%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* Improved focus states for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Smooth scrolling for scrollable areas */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 3px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+}
+
+@layer utilities {
+  /* GVC Device Cards with warm borders */
+  .device-card-lights {
+    @apply bg-device-lights-muted border-device-lights;
+    border-width: 2px;
+  }
+  
+  .device-card-climate {
+    @apply bg-device-climate-muted border-device-climate;
+    border-width: 2px;
+  }
+  
+  .device-card-security {
+    @apply bg-device-security-muted border-device-security;
+    border-width: 2px;
+  }
+  
+  .device-card-plugs {
+    @apply bg-device-plugs-muted border-device-plugs;
+    border-width: 2px;
+  }
+  
+  .device-card-pet {
+    @apply bg-device-pet-muted border-device-pet;
+    border-width: 2px;
+  }
+
+  /* GVC coffeehouse patterns - subtle & warm */
+  .memphis-dots {
+    background-image: radial-gradient(circle, hsl(var(--primary) / 0.08) 2px, transparent 2px);
+    background-size: 20px 20px;
+  }
+
+  .memphis-stripes {
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      hsl(var(--accent) / 0.08) 10px,
+      hsl(var(--accent) / 0.08) 20px
+    );
+  }
+
+  .memphis-zigzag {
+    background-image: linear-gradient(135deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(225deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(45deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%),
+      linear-gradient(315deg, hsl(var(--secondary) / 0.06) 25%, transparent 25%);
+    background-size: 20px 20px;
+  }
+
+  /* Warm shadows with smooth transitions */
+  .memphis-shadow {
+    box-shadow: 3px 3px 0px hsl(var(--foreground) / 0.8);
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .memphis-shadow:hover {
+    box-shadow: 4px 4px 0px hsl(var(--foreground) / 0.8);
+  }
+
+  .memphis-shadow-primary {
+    box-shadow: 3px 3px 0px hsl(var(--primary));
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .memphis-shadow-secondary {
+    box-shadow: 3px 3px 0px hsl(var(--secondary));
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .memphis-shadow-accent {
+    box-shadow: 3px 3px 0px hsl(var(--accent));
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  /* Interactive card hover effect */
+  .card-interactive {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .card-interactive:hover {
+    @apply -translate-y-0.5;
+    box-shadow: 4px 4px 0px hsl(var(--foreground) / 0.8);
+  }
+
+  .card-interactive:active {
+    @apply translate-y-0;
+    box-shadow: 2px 2px 0px hsl(var(--foreground) / 0.8);
+  }
+
+  /* Skeleton loading animation */
+  .skeleton {
+    @apply animate-pulse bg-muted rounded;
+  }
+
+  /* Safe area padding for mobile devices */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* Touch-friendly sizing */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+
+  /* Smooth page transitions */
+  .page-enter {
+    @apply animate-in fade-in-0 slide-in-from-bottom-2 duration-300;
+  }
+
+  /* Staggered list animations */
+  .stagger-item {
+    @apply animate-in fade-in-0 slide-in-from-bottom-2;
+  }
+
+  /* Glass morphism effect for overlays */
+  .glass {
+    @apply bg-background/85 backdrop-blur-md;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent;
+  }
+
+  /* Status indicator pulse */
+  .status-online {
+    @apply relative;
+  }
+
+  .status-online::after {
+    content: '';
+    @apply absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-success;
+    animation: pulse-ring 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Improved text truncation */
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Custom animations */
+@keyframes slide-up-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bounce-subtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up-fade 0.4s ease-out;
+}
+
+.animate-bounce-subtle {
+  animation: bounce-subtle 0.5s ease-in-out;
+}
+
+/* Responsive typography */
+@layer base {
+  h1 {
+    @apply text-2xl sm:text-3xl font-black tracking-tight;
+  }
+
+  h2 {
+    @apply text-xl sm:text-2xl font-bold tracking-tight;
+  }
+
+  h3 {
+    @apply text-lg sm:text-xl font-semibold;
+  }
+
+  h4 {
+    @apply text-base sm:text-lg font-semibold;
+  }
+}

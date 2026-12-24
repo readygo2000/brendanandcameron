@@ -1,0 +1,14 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+set -o pipefail
+cd "${0:A:h}"
+remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd ~/cottage-stage/hp; test -f ../.private-preview; test -f google/client.env; umask 077;'
+COPYFILE_DISABLE=1 tar --no-xattrs -C hp -cf - review/{views.sql,override.yml,nginx.conf,run.sh,dist} | ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote tar -xf -"
+ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$remote bash review/run.sh"
+if curl -fsS --max-time 3 http://localhost:8787/devices 2>/dev/null | grep -q 'Cottage Control'; then
+  open http://localhost:8787/devices
+else
+  echo 'Leave this tab open. Visit http://localhost:8787/devices'
+  exec ssh -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8787:127.0.0.1:8787 __CC_HOST__
+fi

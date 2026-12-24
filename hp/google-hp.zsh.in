@@ -1,0 +1,19 @@
+#!/bin/zsh
+set -eu
+[[ -f "${0:A:h}/.profile-ready" ]] || { echo 'Use python3 preview.py'; exit 2; }
+set -o pipefail
+cd "${0:A:h}"
+py="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3"
+[[ -x "$py" ]] || py=python3
+remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd ~/cottage-stage/hp; test -f ../.private-preview; umask 077;'
+connect(){ ssh -o StrictHostKeyChecking=yes "$@"; }
+echo 'Preparing the Google test on __CC_HOST__.'
+COPYFILE_DISABLE=1 tar --no-xattrs -C hp -cf - google/{google-test.js,test.html,nginx.conf,override.yml,install.py,run.sh} | connect __CC_HOST__ "$remote tar -xf -"
+"$py" hp/google/install.py read | connect __CC_HOST__ "$remote python3 google/install.py"
+connect -t __CC_HOST__ "$remote bash google/run.sh"
+if curl -fsS --max-time 3 http://localhost:8787/auth 2>/dev/null | grep -q 'PRIVATE HP PREVIEW'; then
+  open http://localhost:8787/auth
+else
+  echo 'Keep this window open for the SSH tunnel. Visit http://localhost:8787/auth'
+  exec ssh -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8787:127.0.0.1:8787 __CC_HOST__
+fi

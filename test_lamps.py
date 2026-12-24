@@ -30,6 +30,7 @@ class Lamps(unittest.TestCase):
             self.identify = enroll['identify']
             self.verify = enroll['verify_switch']
             self.locate = enroll['locate']
+            self.assignment = enroll['check_assignment']
         self.row = dict(ip='10.20.30.18', id='outlet', key='X'*16, version='3.4', dp='1')
         self.plug = Mock()
 
@@ -42,6 +43,24 @@ class Lamps(unittest.TestCase):
         mapping = dict(id='target', version='3.3', name='Sample Lamp', method='Virtual ID')
         with patch.dict(self.locate.__globals__, main=scan), patch('builtins.print'):
             return self.locate(mapping, 'Sample Lamp')
+
+    def test_direct_address(self):
+        row = dict(id='target', version='3.3', name='Sample Lamp', method='Virtual ID')
+        with patch.dict(self.locate.__globals__, main=Mock(side_effect=AssertionError)):
+            self.assertEqual(self.locate(row, 'Sample Lamp', self.row['ip']), self.row['ip'])
+            for bad in ('host', '::1', '10.20.30.0', '10.20.30.255', '10.20.30.5', '10.20.31.18'):
+                with self.assertRaises(SystemExit):
+                    self.locate(row, 'Sample Lamp', bad)
+            with self.assertRaises(SystemExit):
+                self.locate(row, 'Second', self.row['ip'])
+
+    def test_enrollment_conflicts_before_key(self):
+        rows = {'one': self.row}
+        self.assignment(rows, 'one', 'outlet', '10.20.30.19')
+        for uid, ident, ip in [('one', 'other', self.row['ip']), ('two', 'other', self.row['ip']),
+                               ('two', 'outlet', '10.20.30.19')]:
+            with self.assertRaises(SystemExit):
+                self.assignment(rows, uid, ident, ip)
 
     def test_intermittent_discovery(self):
         scans = [({'a': {'other'}}, {'other': '3.3'}),

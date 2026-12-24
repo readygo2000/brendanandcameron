@@ -2,6 +2,8 @@
 from contextlib import closing
 from getpass import getpass, GetPassWarning
 from pathlib import Path
+from ipaddress import IPv4Address, IPv4Interface
+import logging
 import json
 import os
 import sys
@@ -69,13 +71,29 @@ def verify_switch(entry, name):
     return identify(first, second, observe(entry, 'restore', first))
 
 
-def locate(row, name):
-    """Wait for the selected plug's announcement, ignoring unrelated device counts."""
+def check_assignment(rows, uid, ident, ip):
+    if ((uid in rows and rows[uid]['id'] != ident)
+            or any(k != uid and (v['ip'] == ip or v['id'] == ident) for k, v in rows.items())):
+        raise SystemExit('Conflict with an enrolled lamp. Check the mapping. No key requested.')
+
+
+def locate(row, name, direct_ip=''):
+    """Use a router-confirmed candidate or wait for an unambiguous announcement."""
     ident = row.get('id')
     version = row.get('version')
     if (row.get('name') != name or row.get('method') != 'Virtual ID'
             or not isinstance(ident, str) or not ident or version not in ('3.3', '3.4')):
         raise SystemExit(f'Check the saved Virtual ID mapping for {name}. No key requested.')
+    if direct_ip:
+        host = IPv4Interface('__CC_ADDRESS__')
+        try:
+            ip = IPv4Address(direct_ip)
+        except ValueError:
+            raise SystemExit('Enter only the plug’s local IPv4 address. No key requested.') from None
+        if ip not in host.network or ip in (host.ip, host.network.network_address,
+                                             host.network.broadcast_address):
+            raise SystemExit('Expected a plug address on the HP network. No key requested.')
+        return str(ip)
     for attempt in range(1, 4):
         addresses = {}
         print(f'Locating {name} (scan {attempt}/3)…', flush=True)
@@ -115,18 +133,19 @@ def run():
     name = list(LAMPS)[choice-1]
     uid = LAMPS[name]
     row = mapping[uid]
-    ip = locate(row, name)
+    logging.disable(logging.CRITICAL)
+    direct = getpass(f'Current local IP for {name} confirmed in router (hidden, Enter for discovery): ').strip()
+    ip = locate(row, name, direct)
     ident = row['id']
+    path = folder / 'local.json'
+    rows = json.loads(path.read_text()) if path.exists() else {}
+    check_assignment(rows, uid, ident, ip)
     entry = dict(id=ident, ip=ip, version=row['version'], key=getpass('Local key (hidden): '))
     if len(entry['key'].encode()) != 16:
         raise SystemExit('Expected a 16-byte local key. Copy the value without quotes.')
     validate(dict(entry, dp='1'))
     entry['dp'] = verify_switch(entry, name)
     validate(entry)
-    path = folder / 'local.json'
-    rows = json.loads(path.read_text()) if path.exists() else {}
-    if uid in rows and rows[uid]['id'] != ident:
-        raise ValueError()
     rows[uid] = entry
     if any(len({r[k] for r in rows.values()}) != len(rows) for k in ('ip', 'id')):
         raise ValueError()

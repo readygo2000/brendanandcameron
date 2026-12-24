@@ -7,9 +7,10 @@ import os
 import sys
 import tempfile
 import warnings
+import time
 
 from discover import main
-from local_lamp import connect, points, validate
+from local_lamp import IdentityMismatch, StatusError, connect, points, validate
 
 LAMPS = __CC_LAMPS__
 
@@ -19,6 +20,53 @@ def identify(before, changed, restored):
         raise ValueError()
     dp, = [k for k in before if before[k] != changed[k]]
     return dp
+
+
+def observe(entry, phase, initial=None):
+    # Manual toggles can take longer than an outlet connection stays open.
+    # Only retry reads. Never reuse a socket across interactive prompts.
+    for delay in (0, 0.6, 1.2, 2):
+        if delay:
+            time.sleep(delay)
+        try:
+            with closing(connect(entry)) as plug:
+                plug.set_socketTimeout(4)
+                state = points(plug, entry['id'])
+        except IdentityMismatch:
+            raise SystemExit('Outlet identity mismatch. Stop and check the saved mapping.') from None
+        except StatusError as exc:
+            reason = 'Tuya error ' + exc.code if exc.code else 'unusable status reply'
+            continue
+        except Exception as exc:
+            reason = 'timeout' if isinstance(exc, TimeoutError) else 'connection or protocol error'
+            continue
+        if not state:
+            reason = 'no boolean switch data'
+        elif initial is None:
+            return state
+        elif state.keys() != initial.keys():
+            reason = 'incomplete or changed switch list'
+        elif phase == 'restore':
+            if state == initial:
+                return state
+            reason = 'original state not observed'
+        else:
+            changed = sum(state[k] != initial[k] for k in state)
+            if changed == 1:
+                return state
+            if changed > 1:
+                raise SystemExit('Multiple switch values changed. Restore the lamp and retry.')
+            reason = 'no change observed'
+    raise SystemExit(f'{phase} read failed after 4 attempts ({reason}). '
+                     'Check the plug has power and restore the lamp. No key saved.')
+
+
+def verify_switch(entry, name):
+    first = observe(entry, 'initial')
+    input('Toggle only ' + name + ' using its plug button or app. Keep the plug powered, then press Enter. ')
+    second = observe(entry, 'toggle', first)
+    input('Change verified. Restore the original state, then press Enter. ')
+    return identify(first, second, observe(entry, 'restore', first))
 
 
 def run():
@@ -48,14 +96,7 @@ def run():
         raise ValueError()
     entry = dict(id=ident, ip=ip, version=row['version'], key=getpass('Local key (hidden): '))
     validate(dict(entry, dp='1'))
-    with closing(connect(entry)) as plug:
-        first = points(plug, ident)
-        if not first:
-            raise ValueError()
-        input('Toggle only ' + name + ' manually. Press Enter once it changes. ')
-        second = points(plug, ident)
-        input('Restore the original state manually, then press Enter. ')
-        entry['dp'] = identify(first, second, points(plug, ident))
+    entry['dp'] = verify_switch(entry, name)
     validate(entry)
     path = folder / 'local.json'
     rows = json.loads(path.read_text()) if path.exists() else {}

@@ -26,12 +26,24 @@ def connect(row):
     return plug
 
 
+class IdentityMismatch(ValueError):
+    pass
+
+
+class StatusError(ValueError):
+    def __init__(self, reply):
+        code = str(reply.get('Err', '')) if isinstance(reply, dict) else ''
+        self.code = code if len(code) == 3 and code.isascii() and code.isdigit() else ''
+        super().__init__('No usable status')
+
+
 def points(plug, ident):
     reply = plug.status()
-    if not isinstance(reply, dict) or 'Error' in reply or 'Err' in reply:
-        raise ValueError('No usable status')
-    if any(k in reply and reply[k] != ident for k in ('devId', 'gwId')):
-        raise ValueError('Outlet identity changed')
+    if isinstance(reply, dict) and any(k in reply and reply[k] != ident for k in ('devId', 'gwId')):
+        raise IdentityMismatch('Outlet identity changed')
+    if (not isinstance(reply, dict) or 'Error' in reply or 'Err' in reply
+            or not isinstance(reply.get('dps'), dict)):
+        raise StatusError(reply)
     return {str(k): v for k, v in reply['dps'].items() if type(v) is bool}
 
 

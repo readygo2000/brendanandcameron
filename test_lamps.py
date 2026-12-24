@@ -26,7 +26,9 @@ class Lamps(unittest.TestCase):
         self.api = runpy.run_path(str(hp / 'pilot/api.py'))
         with patch.dict(sys.modules, local_lamp=self.driver, discover=SimpleNamespace(main=Mock())):
             self.routes = runpy.run_path(str(hp / 'lights/configure.py'))['routes']
-            self.identify = runpy.run_path(str(hp / 'smartlife/enroll.py'))['identify']
+            enroll = runpy.run_path(str(hp / 'smartlife/enroll.py'))
+            self.identify = enroll['identify']
+            self.verify = enroll['verify_switch']
         self.row = dict(ip='10.20.30.18', id='outlet', key='X'*16, version='3.4', dp='1')
         self.plug = Mock()
 
@@ -70,6 +72,45 @@ class Lamps(unittest.TestCase):
         for changed, restored in ((a, a), (b, b), ({'1': True, '2': False}, a)):
             with self.assertRaises(ValueError):
                 self.identify(a, changed, restored)
+
+    def simulate(self, replies):
+        plugs = []
+        def connect(_):
+            plug = Mock()
+            plug.status.side_effect = [replies[len(plugs)]]
+            plugs.append(plug)
+            return plug
+        with patch.dict(self.verify.__globals__, connect=connect), patch('time.sleep'), patch('builtins.input'):
+            try:
+                return self.verify(self.row, 'Sample Lamp')
+            finally:
+                for plug in plugs:
+                    plug.close.assert_called_once()
+                    plug.status.assert_called_once()
+                    plug.set_value.assert_not_called()
+
+    def test_enroll_reconnect_after_toggle(self):
+        on, off = {'dps': {'1': True}}, {'dps': {'1': False}}
+        self.assertEqual(self.simulate([on, TimeoutError(), on, off, off, on]), '1')
+
+    def test_enroll_reports_phase_without_leaking_response(self):
+        on = {'dps': {'1': True}}
+        with self.assertRaises(SystemExit) as error:
+            self.simulate([on] + [{'Err': '914', 'Error': self.row['key']}] * 4)
+        self.assertIn('toggle read failed', str(error.exception))
+        self.assertIn('914', str(error.exception))
+        self.assertNotIn(self.row['key'], str(error.exception))
+
+    def test_enroll_identity_mismatch_stops_immediately(self):
+        with self.assertRaisesRegex(SystemExit, 'identity mismatch'):
+            self.simulate([{'dps': {'1': False}}, {'devId': 'wrong', 'dps': {'1': True}}])
+
+    def test_enroll_fails_without_restoration(self):
+        on, off = {'dps': {'1': True}}, {'dps': {'1': False}}
+        with self.assertRaisesRegex(SystemExit, 'restore read failed'):
+            self.simulate([on] + [off] * 5)
+        with self.assertRaisesRegex(SystemExit, 'no change observed'):
+            self.simulate([on] * 5)
 
     def test_migration(self):
         ids = list(self.cfg['lamps'].values())

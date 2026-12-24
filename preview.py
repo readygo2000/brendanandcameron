@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import uuid
 
@@ -17,7 +18,7 @@ COMMANDS = {
     "import": "import-hp", "review": "review-hp", "pilot": "pilot-hp",
     "lights": "lights-hp", "tapo": "discover-tapo", "smartlife": "discover-smartlife",
 }
-MODES = {"smartlife": ("scan", "match", "floor"), "tapo": ("scan", "test-switch")}
+MODES = {"smartlife": ("scan", "match", "floor", "enroll"), "lights": ("mixed", "local"), "tapo": ("scan", "test-switch")}
 MARKER = re.compile(r"__CC_([A-Z_]+?)__")
 
 
@@ -153,6 +154,7 @@ def main():
             print("Preview profile and templates validated offline.")
             return
         if args.action in ("stage", "review", "pilot", "lights"):
+            subprocess.run([sys.executable, "-B", "bootstrap.py", "--check"], cwd=ROOT, check=True)
             base = "" if args.action == "stage" else "hp/" + args.action
             build(folder/base/"dist", args.action, profile)
         (folder / ".profile-ready").touch()

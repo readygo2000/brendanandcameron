@@ -99,6 +99,11 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 device,action=match.groups()
                 if device not in ALLOWED_LIGHTS:return self.send(403,{})
+                if device in creds.get('local_lamps', {}):
+                    if action not in ('on', 'off'):return self.send(403,{})
+                    from local_lamp import control
+                    confirmed=control(creds['local_lamps'][device],action)
+                    return self.send(200 if confirmed else 502,{'accepted':confirmed,'confirmed':confirmed})
                 config=Path('/run/switches.json')
                 if config.is_file():
                     local=json.loads(config.read_text())

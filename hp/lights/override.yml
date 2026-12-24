@@ -1,6 +1,6 @@
 services:
   pilot:
-    image: cottage-discovery:0.13.0
+    image: cottage-lights:1
     entrypoint: []
     command: ["python","-B","/api.py"]
     restart: unless-stopped
@@ -10,6 +10,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./pilot/api.py:/api.py:ro
+      - ./lights/local_lamp.py:/local_lamp.py:ro
       - ./lights/local_switch.py:/local_switch.py:ro
       - ./lights/switches.json:/run/switches.json:ro
       - ./lights/config.json:/run/pilot.json:ro

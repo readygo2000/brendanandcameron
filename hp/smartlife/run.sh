@@ -13,6 +13,10 @@ if [[ ${1:-scan} == match ]]; then
   mkdir -m 700 -p output
   command_args=(-B -u /match.py)
   args=(-it -v "$PWD/output:/output" -v "$PWD/match.py:/match.py:ro" --entrypoint python)
+elif [[ ${1:-scan} == enroll ]]; then
+  test -s output/lamps.json
+  command_args=(-B -u /enroll.py)
+  args=(-it -v "$PWD/output:/output" -v "$PWD/enroll.py:/enroll.py:ro" -v "$PWD/local_lamp.py:/local_lamp.py:ro" --entrypoint python)
 elif [[ ${1:-scan} == floor ]]; then
   test -s output/lamps.json || { echo 'No complete lamp mapping on HP.'; exit 1; }
   command_args=(-B -u /floor.py)

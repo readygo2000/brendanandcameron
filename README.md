@@ -1,6 +1,12 @@
 # Cottage Control
 
-Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosting work lives on `migration/cottage-hp`. The preview supports Google sign-in and direct control of compatible Tapo switches. Four lamp routes still depend on IFTTT. The Smart Life tools can discover devices and check one lamp's status.
+Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosting work lives on `migration/cottage-hp`. The preview supports Google sign-in and direct control of compatible Tapo switches. Smart Life outlets can be enrolled one at a time for local control. Existing installations can keep webhooks for lamps awaiting enrollment.
+
+## Set up a fresh development checkout
+
+Install Git, Python 3.11+, Node.js 24 and npm. Run `python3 -B bootstrap.py` from a fresh checkout of the migration branch. This installs locked dependencies, checks the example profile, runs simulated device and frontend tests, builds the preview and creates a private example profile if missing. It leaves existing dependencies untouched. With dependencies already installed, run `python3 -B bootstrap.py --check`.
+
+GitHub Actions runs these checks and builds the lighting image on the two development branches. It has read-only repository access and no connection to the household. Preview deployments run the checks locally before transferring files. Publishing a commit cannot deploy it to your home.
 
 ## Start with the offline tests
 
@@ -59,13 +65,23 @@ Use a dedicated preview environment. These scripts assume macOS with zsh, a trus
 
 Run `python3 preview.py ACTION` in place of the former standalone scripts. The stages are `stage`, `google`, `admin`, `import`, `review`, `pilot`, and `lights`. The frontend builds in a temporary directory using the selected profile. The initial import requires a fresh database, the expected seed schema, and seven semicolon-delimited CSVs in Downloads named `TABLE-export-YYYY-MM-DD_*.csv`.
 
-The lighting path expects Tapo switches and on/off lamps with legacy webhook mappings. Use `tapo` for switch discovery before enabling lights. Other discovery actions are `smartlife`, `smartlife match`, and `smartlife floor`. The last reads the configured probe lamp. The optional `tapo test-switch` can physically toggle the configured switch after confirmation.
+The lighting path expects verified Tapo switches and on/off lamps. The original pilot and mixed setup require legacy webhook mappings. Use `tapo` for switch discovery before enabling lights. Other discovery actions are `smartlife`, `smartlife match`, and `smartlife floor`. The last reads the configured probe lamp. The optional `tapo test-switch` can physically toggle the configured switch after confirmation.
 
 This preview still depends on the existing Cottage Control export format. Historical migrations and the hosted help function include room defaults. Invitations use the current browser origin, so send them only from a host recipients can reach. Native builds use `COTTAGE_APP_ID` and `COTTAGE_APP_NAME`. Set the original bundle ID before updating an existing native app.
 
 The optional Mac relay now accepts explicit arguments with `zsh sync-source-hp.zsh HOST USER OWNER REPO BRANCH`. It handles one clean HTTPS mirror at a time. Use Git directly on the server for SSH-based development checkouts.
 
 For a lighting change, include a simulated success case and a denied or failed command. Describe which checks you ran and whether any physical hardware was involved. Omit real addresses, account details, device identifiers, and access codes from reports and screenshots.
+
+## Migrate outlets without automatic cloud retries
+
+1. Use `python3 preview.py smartlife match` to match all lamp UUIDs to Virtual IDs if not already done. Make sure all devices are on the configured private network. Only use an authorized local key for your own plug. Keep keys out of chat, Git, and shell arguments.
+2. Optionally run `python3 preview.py smartlife floor` for a read-only status check. This does not store a key.
+3. Run `python3 preview.py smartlife enroll`. Choose one lamp and enter its key at the hidden prompt. Toggle it yourself, then restore it as prompted. Enrollment requires exactly one boolean value to change and return. It sends no switching commands. SAVE writes plaintext credentials on the server in the owner-only file `hp/smartlife/output/local.json`. Reserve the plug address on your router and repeat enrollment if it changes.
+4. For a staged transition, `python3 preview.py lights mixed` configures enrolled plugs locally and unregistered plugs via legacy webhooks. This still requires the original reviewed export. Once all plugs are verified, use `python3 preview.py lights local`. It requires all mappings, skips webhook extraction and writes no webhook routes. Both commands update the staging Docker services. Local failures never fall back to webhooks.
+5. Test one lamp at a time in both directions and check each physical result. Keep existing integrations until you have also verified any automations. The staging scripts leave old files, the hosted website and external applets in place.
+
+The live lighting container reads a separate owner-only configuration at `hp/lights/config.json` containing local keys. Restrict both files and their backups. Local operation supports 3.3/3.4 plug protocols with one verified switch per plug. Use a separate preview host for each household.
 
 ## License
 

@@ -28,7 +28,7 @@ export function ReviewLights({ device, isAdmin }: Props) {
       });
       const reply = await result.json();
       if (!result.ok || !reply.accepted) throw Error();
-      toast({title: reply.confirmed ? "Switch confirmed the change" : "IFTTT accepted the command", description: device.name + " · " + label(value)});
+      toast({title: reply.confirmed ? "Device confirmed the change" : "IFTTT accepted the command", description: device.name + " · " + label(value)});
     } catch {
       toast({title:"Command unconfirmed", description:"Check the light before trying again.", variant:"destructive"});
     } finally { setBusy(""); }

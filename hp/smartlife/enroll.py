@@ -69,6 +69,35 @@ def verify_switch(entry, name):
     return identify(first, second, observe(entry, 'restore', first))
 
 
+def locate(row, name):
+    """Wait for the selected plug's announcement, ignoring unrelated device counts."""
+    ident = row.get('id')
+    version = row.get('version')
+    if (row.get('name') != name or row.get('method') != 'Virtual ID'
+            or not isinstance(ident, str) or not ident or version not in ('3.3', '3.4')):
+        raise SystemExit(f'Check the saved Virtual ID mapping for {name}. No key requested.')
+    for attempt in range(1, 4):
+        addresses = {}
+        print(f'Locating {name} (scan {attempt}/3)…', flush=True)
+        try:
+            devices = main(addresses)
+        except Exception:
+            raise SystemExit('Discovery failed. Check the HP network connection. No key requested.') from None
+        ips = [ip for ip, ids in addresses.items() if ident in ids]
+        if len(ips) > 1 or (ips and addresses[ips[0]] != {ident}):
+            raise SystemExit(f'Conflicting addresses for {name}. Check the plug in Deco. No key requested.')
+        observed = devices.get(ident)
+        if observed not in (None, 'unknown', version):
+            raise SystemExit(f'{name} protocol changed. Recheck the mapping. No key requested.')
+        if ips and observed == version:
+            print(f'{name} matched by Virtual ID and protocol.')
+            return ips[0]
+        if attempt < 3:
+            print(f'No complete match for {name} yet. Keep the smart plug powered. Retrying…')
+    raise SystemExit(f'{name} not verified after 3 scans. Check that the plug is online '
+                     'in its app and connected to the HP network. No key requested.')
+
+
 def run():
     if not sys.stdin.isatty():
         raise SystemExit('Interactive terminal required.')
@@ -86,15 +115,11 @@ def run():
     name = list(LAMPS)[choice-1]
     uid = LAMPS[name]
     row = mapping[uid]
-    if row['name'] != name or row['method'] != 'Virtual ID':
-        raise ValueError()
-    addresses = {}
-    devices = main(addresses)
+    ip = locate(row, name)
     ident = row['id']
-    ip, = [ip for ip, ids in addresses.items() if ident in ids]
-    if addresses[ip] != {ident} or devices.get(ident) != row['version']:
-        raise ValueError()
     entry = dict(id=ident, ip=ip, version=row['version'], key=getpass('Local key (hidden): '))
+    if len(entry['key'].encode()) != 16:
+        raise SystemExit('Expected a 16-byte local key. Copy the value without quotes.')
     validate(dict(entry, dp='1'))
     entry['dp'] = verify_switch(entry, name)
     validate(entry)

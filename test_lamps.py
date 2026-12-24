@@ -29,8 +29,42 @@ class Lamps(unittest.TestCase):
             enroll = runpy.run_path(str(hp / 'smartlife/enroll.py'))
             self.identify = enroll['identify']
             self.verify = enroll['verify_switch']
+            self.locate = enroll['locate']
         self.row = dict(ip='10.20.30.18', id='outlet', key='X'*16, version='3.4', dp='1')
         self.plug = Mock()
+
+    def discovery(self, scans):
+        def scan(addresses):
+            self.assertEqual(addresses, {})
+            results, devices = scans.pop(0)
+            addresses.update(results)
+            return devices
+        mapping = dict(id='target', version='3.3', name='Sample Lamp', method='Virtual ID')
+        with patch.dict(self.locate.__globals__, main=scan), patch('builtins.print'):
+            return self.locate(mapping, 'Sample Lamp')
+
+    def test_intermittent_discovery(self):
+        scans = [({'a': {'other'}}, {'other': '3.3'}),
+                 ({'b': {'target'}}, {'target': 'unknown'}),
+                 ({'c': {'target'}}, {'target': '3.3'})]
+        self.assertEqual(self.discovery(scans), 'c')
+        self.assertFalse(scans)
+
+    def test_missing_plug_stops_after_three_scans(self):
+        scans = [({}, {})] * 4
+        with self.assertRaisesRegex(SystemExit, 'not verified after 3 scans'):
+            self.discovery(scans)
+        self.assertEqual(len(scans), 1)
+
+    def test_conflicting_identity_or_protocol_stops(self):
+        for addresses, version, message in [
+                ({'a': {'target', 'other'}}, '3.3', 'Conflicting'),
+                ({'a': {'target'}, 'b': {'target'}}, '3.3', 'Conflicting'),
+                ({'a': {'target'}}, '3.4', 'protocol changed')]:
+            scans = [(addresses, {'target': version}), ({}, {})]
+            with self.assertRaisesRegex(SystemExit, message):
+                self.discovery(scans)
+            self.assertEqual(len(scans), 1)
 
     def operate(self, *reads, action='on'):
         self.plug.status.side_effect = reads

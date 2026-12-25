@@ -1,12 +1,14 @@
 # Cottage Control
 
-Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosting work lives on `migration/cottage-hp`. The preview supports Google sign-in and direct control of compatible Tapo switches. Smart Life outlets can be enrolled one at a time for local control. Lamps awaiting enrollment remain disabled.
+Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosted app is maintained on `main`. The former hosted app is preserved on `archive/lovable-main` for reference only. The preview supports Google sign-in and direct control of compatible Tapo switches. Smart Life outlets can be enrolled one at a time for local control. Lamps awaiting enrollment remain disabled.
 
 ## Set up a fresh development checkout
 
-Install Git, Python 3.11+, Node.js 24 and npm. Run `python3 -B bootstrap.py` from a fresh checkout of the migration branch. This installs locked dependencies, checks the example profile, runs simulated device and frontend tests, builds the preview and creates a private example profile if missing. It leaves existing dependencies untouched. With dependencies already installed, run `python3 -B bootstrap.py --check`.
+Install Git, Python 3.11+, Node.js 24 and npm. Run `python3 -B bootstrap.py` from a fresh checkout of `main`. This installs locked dependencies, checks the example profile, runs simulated device and frontend tests, builds the preview and creates a private example profile if missing. It leaves existing dependencies untouched. With dependencies already installed, run `python3 -B bootstrap.py --check`.
 
-GitHub Actions runs these checks and builds the lighting image on the two development branches. It has read-only repository access and no connection to the household. Preview deployments run the checks locally before transferring files. Publishing a commit cannot deploy it to your home.
+GitHub Actions runs these checks and builds the lighting image on pushes and pull requests to `main` and `docs/open-source-prep`. It has read-only repository access and no connection to the household. Preview deployments run the checks locally before transferring files. Publishing a commit cannot deploy it to your home.
+
+Dependabot checks npm packages, GitHub Actions and Docker base images weekly. Review proposed updates and wait for the checks to pass before merging. Python packages installed inside Dockerfiles need separate review.
 
 ## Start with the offline tests
 

@@ -1,9 +1,9 @@
 name: Preview checks
 on:
   push:
-    branches: [migration/cottage-hp, docs/open-source-prep]
+    branches: [main, docs/open-source-prep]
   pull_request:
-    branches: [migration/cottage-hp, docs/open-source-prep]
+    branches: [main, docs/open-source-prep]
 permissions:
   contents: read
 jobs:

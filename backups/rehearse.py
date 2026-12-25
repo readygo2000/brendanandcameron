@@ -73,13 +73,19 @@ initdb -U drill_admin -D "$PGDATA" -A trust --no-locale -E UTF8 >/dev/null
 cat >> "$PGDATA/postgresql.conf" <<'CONFIG'
 shared_preload_libraries = 'pg_net,pg_stat_statements'
 pg_net.database_name = 'template1'
+log_line_prefix = 'drill-state=%e '
 CONFIG
+echo "Starting isolated PostgreSQL with extension preloads"
 pg_ctl -D "$PGDATA" -l /tmp/server.log -o "-k /tmp -c listen_addresses='' -c shared_buffers=32MB -c jit=off" -w start >/dev/null || {
   tail -n 20 /tmp/server.log >&2
   exit 1
 }
+trap 'tail -n 20 /tmp/server.log >&2' ERR
+echo "Creating isolated roles"
 psql -Xq -v ON_ERROR_STOP=1 -d postgres -f roles.sql
-createdb _supabase
+echo "Creating empty _supabase database"
+# pg_net may hold a connection to template1, which prevents copying it.
+createdb --template=template0 _supabase
 for db in postgres _supabase; do
   echo "Restoring $db"
   pg_restore --verbose --exit-on-error --no-owner --single-transaction -d "$db" "$db.dump"
@@ -113,6 +119,14 @@ pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null
 def diagnostic(stderr):
     """Only emit known categories, extension names and numeric dump IDs."""
     categories = (
+        (b"is being accessed by other users", "database template in use"),
+        (b"could not bind", "socket bind failed"),
+        (b"could not open configuration file", "configuration unavailable"),
+        (b"invalid value for parameter", "invalid PostgreSQL parameter"),
+        (b"could not create shared memory", "shared memory unavailable"),
+        (b"could not map anonymous shared memory", "insufficient shared memory"),
+        (b"server did not start", "server startup failed"),
+        (b"could not start server", "server startup failed"),
         (b"shared_preload_libraries", "extension preload required"),
         (b"could not access file", "missing library"),
         (b"could not load library", "library load failed"),
@@ -129,6 +143,9 @@ def diagnostic(stderr):
     focus = error.group() if error else stderr
     category = next((label for key, label in categories if key in focus.lower()), "unclassified")
     details = ["Restore diagnostic", category]
+    states = re.findall(rb"^drill-state=([A-Z0-9]{5}) (?:ERROR|FATAL|PANIC):", stderr, re.M)
+    if states:
+        details.append("SQLSTATE " + states[-1].decode())
     entries = re.findall(rb"from TOC entry (\d{1,9})", stderr)
     if entries:
         details.append("dump entry " + entries[-1].decode())
@@ -156,7 +173,7 @@ def run(parts):
             "--entrypoint","/bin/bash",image,"-c",DRILL],
             input=buf.getvalue(), stderr=sp.PIPE, timeout=300)
         if result.returncode:
-            print(diagnostic(result.stderr))
+            print(diagnostic(result.stderr), "| exit", result.returncode)
             raise RuntimeError("Container or restore failed at the last displayed step")
     finally:
         sp.run(DOCKER+["rm","-f",name], stdout=sp.DEVNULL, stderr=sp.DEVNULL)

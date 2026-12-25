@@ -75,3 +75,18 @@ To pause future runs, use `sudo systemctl disable --now cottage-backup.timer`
 on the HP and `launchctl bootout "gui/$(id -u)/local.cottage.weekly"` on the Mac.
 Move the LaunchAgent plist out of ~/Library/LaunchAgents to keep it paused
 after login. Preserve existing archives and the key.
+
+### Production restore drill on a Mac
+
+Start Docker Desktop and run `bash backups/drill-mac.sh HOST` with the configured
+host alias or its `-remote` alias. This downloads the matching database image
+if absent, saves the previous encrypted backup under a private `drill.*`
+directory, then runs the existing HP backup service (normal daily replacement
+and retention apply). Both encrypted copies stay there outside weekly rotation.
+Retry without another backup using `python3 -B backups/rehearse.py /absolute/path/to/fresh.age`.
+
+The drill checks live release files and restores both dumps to a disposable,
+network-disabled database. It uses role names without production passwords,
+skips original object ownership, and tests basic grants and unapproved access.
+It does not validate exact ownership, role membership, storage contents,
+Google login, device operation or a bootable application. No app services start.

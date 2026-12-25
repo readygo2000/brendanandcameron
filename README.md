@@ -97,6 +97,11 @@ After deploying the lights stage, have the person sign in with Google through th
 
 Both roles can use the dashboard, guide and transit, operate approved local switches outside the master bedroom and bathroom, and add or remove their own device favorites. They cannot change device definitions, use legacy webhooks, configure automations or administer users. Review shared guide content before granting access. The preview still requires a private tunnel.
 
-Garage operation is deferred until a separate integration is reviewed and tested. The intended policy includes operation by approved, unexpired guests, with no device configuration privileges. Garage commands are unavailable today.
-
 Run `bash tests/member-access.sh` from the repository to exercise the views with synthetic users and devices in an isolated PostgreSQL instance. It installs a temporary copy of PGlite and uses the example profile.
+
+## Migration backlog
+
+These items are deferred and do not block the rest of the migration.
+
+- [ ] **Garage door control (myQ).** Continue using the myQ app. When work resumes, identify the opener motor's manufacturer and model separately from the add-on hub. Check supported local control options and get approval for any additional costs before proceeding. Keep garage commands disabled until safety and access checks pass. Approved guests may operate the door only during their access window and may never change its configuration.
+- [ ] **Local lamp control.** Resume Smart Life and GHome enrollment separately. Verify each outlet and its state before retiring its webhook.

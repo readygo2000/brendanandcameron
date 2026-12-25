@@ -174,17 +174,17 @@ class Lamps(unittest.TestCase):
         matches = {uid: dict(id='outlet', version='3.4', name=name, method='Virtual ID')
                    for name, uid in self.cfg['lamps'].items()}
         args = previous, switches, matches
-        mixed = self.routes('mixed', lamps, hooks, *args)
-        self.assertEqual(list(mixed['lights']), ids[1:])
-        with self.assertRaises(ValueError):
-            self.routes('local', lamps, {}, *args)
-        with self.assertRaises(ValueError):
-            self.routes('legacy', lamps, hooks, *args)
+        self.assertEqual(self.routes('enrolled', lamps, *args),
+                         dict(bus='', rail='', local_lamps=lamps))
+        self.assertEqual(self.routes('enrolled', {}, *args)['local_lamps'], {})
+        for mode in ('legacy', 'mixed', 'local'):
+            with self.assertRaises(ValueError):
+                self.routes(mode, lamps, *args)
         lamps[ids[1]] = dict(self.row, ip='10.20.30.19', id='other')
         with self.assertRaises(ValueError):
-            self.routes('local', lamps, {}, *args)
+            self.routes('local', lamps, *args)
         matches[ids[1]]['id'] = 'other'
-        self.assertEqual(self.routes('local', lamps, {}, *args)['lights'], {})
+        self.assertEqual(self.routes('local', lamps, *args)['local_lamps'], lamps)
 
     def test_no_cloud_retry(self):
         serve = self.api['Handler'].serve

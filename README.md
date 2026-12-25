@@ -1,6 +1,6 @@
 # Cottage Control
 
-Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosting work lives on `migration/cottage-hp`. The preview supports Google sign-in and direct control of compatible Tapo switches. Smart Life outlets can be enrolled one at a time for local control. Existing installations can keep webhooks for lamps awaiting enrollment.
+Cottage Control brings lighting, a household guide, and Chicago transit arrivals into one web app. The self-hosting work lives on `migration/cottage-hp`. The preview supports Google sign-in and direct control of compatible Tapo switches. Smart Life outlets can be enrolled one at a time for local control. Lamps awaiting enrollment remain disabled.
 
 ## Set up a fresh development checkout
 
@@ -65,7 +65,9 @@ Use a dedicated preview environment. These scripts assume macOS with zsh, a trus
 
 Run `python3 preview.py ACTION` in place of the former standalone scripts. The stages are `stage`, `google`, `admin`, `import`, `review`, `pilot`, and `lights`. The frontend builds in a temporary directory using the selected profile. The initial import requires a fresh database, the expected seed schema, and seven semicolon-delimited CSVs in Downloads named `TABLE-export-YYYY-MM-DD_*.csv`.
 
-The lighting path expects verified Tapo switches and on/off lamps. The original pilot and mixed setup require legacy webhook mappings. Use `tapo` for switch discovery before enabling lights. Other discovery actions are `smartlife`, `smartlife match`, and `smartlife floor`. The last reads the configured probe lamp. The optional `tapo test-switch` can physically toggle the configured switch after confirmation.
+The lighting path expects verified Tapo switches and on/off lamps. The pilot configures transit only. Lights use local control exclusively. Use `tapo` for switch discovery before enabling lights. Other discovery actions are `smartlife`, `smartlife match`, and `smartlife floor`. The last reads the configured probe lamp. The optional `tapo test-switch` can physically toggle the configured switch after confirmation.
+
+For an older installation, run `ssh -T ALIAS python3 -I -B - HOST --check < retire_webhooks.py` from the checkout. Use the trusted SSH alias and the server short hostname. Replace `--check` with `--apply` to remove obsolete URLs from the two preview configuration files. Existing bind mounts may retain the previous files until container recreation. Revoke the provider key first. The script leaves backups, production files and running services alone.
 
 This preview still depends on the existing Cottage Control export format. Historical migrations and the hosted help function include room defaults. Invitations use the current browser origin, so send them only from a host recipients can reach. Native builds use `COTTAGE_APP_ID` and `COTTAGE_APP_NAME`. Set the original bundle ID before updating an existing native app.
 
@@ -78,10 +80,10 @@ For a lighting change, include a simulated success case and a denied or failed c
 1. Use `python3 preview.py smartlife match` to match all lamp UUIDs to Virtual IDs if not already done. Make sure all devices are on the configured private network. Only use an authorized local key for your own plug. Keep keys out of chat, Git, and shell arguments.
 2. Optionally run `python3 preview.py smartlife floor` for a read-only status check. This does not store a key.
 3. Run `python3 preview.py smartlife enroll`. Choose one lamp. Press Enter for discovery or enter the plug’s current LAN IPv4 address after matching its MAC address in your router. Direct mode skips broadcast discovery and uses the saved Virtual ID and protocol for local reads. Enter the local key at the hidden prompt. Toggle it yourself, then restore it as prompted. Enrollment requires exactly one boolean value to change and return. It sends no switching commands. SAVE writes plaintext credentials on the server in the owner-only file `hp/smartlife/output/local.json`. Reserve the plug address on your router and repeat enrollment if it changes.
-4. For a staged transition, `python3 preview.py lights mixed` configures enrolled plugs locally and unregistered plugs via legacy webhooks. This still requires the original reviewed export. Once all plugs are verified, use `python3 preview.py lights local`. It requires all mappings, skips webhook extraction and writes no webhook routes. Both commands update the staging Docker services. Local failures never fall back to webhooks.
-5. Test one lamp at a time in both directions and check each physical result. Keep existing integrations until you have also verified any automations. The staging scripts leave old files, the hosted website and external applets in place.
+4. Use `python3 preview.py lights` to configure verified switches and any enrolled plugs. Unenrolled plugs have no control route. Use `python3 preview.py lights local` to require all lamp mappings. Both commands update staging Docker services.
+5. Test each enrolled lamp in both directions and verify the physical result.
 
-The live lighting container reads a separate owner-only configuration at `hp/lights/config.json` containing local keys. Restrict both files and their backups. Local operation supports 3.3/3.4 plug protocols with one verified switch per plug. Use a separate preview host for each household.
+The preview lighting container reads a separate owner-only configuration at `hp/lights/config.json` containing local keys. Restrict both files and their backups. Local operation supports 3.3/3.4 plug protocols with one verified switch per plug. Use a separate preview host for each household.
 
 ## License
 
@@ -104,7 +106,7 @@ Run `bash tests/member-access.sh` from the repository to exercise the views with
 These items are deferred and do not block the rest of the migration.
 
 - [ ] **Garage door control (myQ).** Continue using the myQ app. When work resumes, identify the opener motor's manufacturer and model separately from the add-on hub. Check supported local control options and get approval for any additional costs before proceeding. Keep garage commands disabled until safety and access checks pass. Approved guests may operate the door only during their access window and may never change its configuration.
-- [ ] **Local lamp control.** Resume Smart Life and GHome enrollment separately. Verify each outlet and its state before retiring its webhook.
+- [ ] **Local lamp control.** Resume Smart Life and GHome enrollment separately. Verify each outlet and its state before enabling local control.
 
 ### Optional Cloudflare connector
 

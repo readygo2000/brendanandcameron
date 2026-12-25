@@ -8,8 +8,7 @@ import api
 from uuid import UUID
 devices={str(UUID(int=i)):dict(dimmer=i!=9) for i in range(1,10)}
 lamps=[str(UUID(int=i)) for i in range(10,14)]
-data={did:{action:f'https://maker.ifttt.com/trigger/test{i}{action}/with/key/test'
-           for action in ('on','off')} for i,did in enumerate(lamps)}
+data={did:dict(on='stale',off='stale') for did in lamps}
 def config(path):
     if path.name=='pilot.json':return json.dumps({'lights':data})
     if path.name=='switches.json':return json.dumps({'devices':devices,'auth':[]})
@@ -20,18 +19,18 @@ h.headers={'Origin':'http://localhost:8787','Authorization':'Bearer '+'a'*40}
 h.command='POST'
 with patch.object(api,'ALLOWED_LIGHTS',set(devices)|set(lamps)),patch.object(api,'read',return_value=b'') as fetch,patch.object(api,'admin',return_value=True) as auth,patch.object(Path,'read_text',config),patch.object(Path,'is_file',return_value=True),patch.dict(sys.modules,{'local_switch':SimpleNamespace(control=control)}):
     for did,group in data.items():
-        for action,url in group.items():
+        for action in group:
             h.path='/pilot/lights/'+did+'/'+action
             api.Handler.serve(h)
-            if h.send.call_args.args[0]!=200 or fetch.call_args.args!=(url,):raise RuntimeError('Routing mismatch')
-    assert fetch.call_count==8
+            h.send.assert_called_with(403,{})
+    assert fetch.call_count==0
     for did,row in devices.items():
         for action in (['off','25','50','75','100'] if row['dimmer'] else ['on','off']):
             h.path=f'/pilot/lights/{did}/{action}'
             api.Handler.serve(h)
             control.assert_called_with(row,[],action)
             h.send.assert_called_with(200,{'accepted':True,'confirmed':True})
-    assert control.call_count==42 and fetch.call_count==8
+    assert control.call_count==42 and fetch.call_count==0
     control.return_value=False
     api.Handler.serve(h)
     h.send.assert_called_with(502,{'accepted':False,'confirmed':False})
@@ -54,7 +53,7 @@ with patch.object(api,'ALLOWED_LIGHTS',set(devices)|set(lamps)),patch.object(api
     api.Handler.serve(h)
     assert h.send.call_args.args[0]==403
     # An authenticated non-owner must have a matching membership row.
-    assert fetch.call_count==9 and 'member_switches?' in fetch.call_args.args[0]
+    assert fetch.call_count==1 and 'member_switches?' in fetch.call_args.args[0]
     assert control.call_count==43
     control.return_value=True
     target=valid.split('/')[3]
@@ -62,16 +61,14 @@ with patch.object(api,'ALLOWED_LIGHTS',set(devices)|set(lamps)),patch.object(api
     api.Handler.serve(h)
     h.send.assert_called_with(200,{'accepted':True,'confirmed':True})
     assert control.call_count==44
-    with patch.object(api,'command') as webhook:
-        for lamp in lamps:
-            h.path=f'/pilot/lights/{lamp}/on'
-            fetch.return_value=json.dumps([{'id':lamp}]).encode()
-            api.Handler.serve(h)
-            h.send.assert_called_with(403,{})
-        webhook.assert_not_called()
+    for lamp in lamps:
+        h.path=f'/pilot/lights/{lamp}/on'
+        fetch.return_value=json.dumps([{'id':lamp}]).encode()
+        api.Handler.serve(h)
+        h.send.assert_called_with(403,{})
     h.headers.pop('Authorization')
     h.path=valid
     api.Handler.serve(h)
     h.send.assert_called_with(403,{})
     assert control.call_count==44
-print('8 lamp and 42 Tapo routes, failed confirmation and denial checks passed')
+print('8 disabled lamp routes and 42 Tapo routes, failed confirmation and denial checks passed')

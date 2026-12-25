@@ -4,14 +4,9 @@ set -eu
 set -o pipefail
 cd "${0:A:h}"
 remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd ~/cottage-stage/hp; test -f ../.private-preview; test -f google/client.env; umask 077;'
-mode=${1:-legacy}
-case "$mode" in legacy|local|mixed) ;; *) exit 2 ;; esac
+mode=${1:-enrolled}
+case "$mode" in enrolled|local) ;; *) exit 2 ;; esac
 COPYFILE_DISABLE=1 tar --no-xattrs -C hp -cf - review/{views.sql,override.yml} pilot/{api.py,run.sh} lights/{Dockerfile,.dockerignore,local_lamp.py,dist,nginx.conf,override.yml,configure.py,local_switch.py,verify.sh} tapo/expected.json | ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote tar -xf -"
-py="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3"
-[[ -x "$py" ]] || py=python3
-if [[ $mode != local ]]; then
-  "$py" -B hp/lights/extract.py | ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote cat > lights/links.pending"
-fi
 ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$remote sudo docker build -t cottage-lights:1 lights && bash lights/verify.sh && LAMP_MODE=$mode bash pilot/run.sh lights"
 if curl -fsS --max-time 3 http://localhost:8787/devices 2>/dev/null | grep -q 'Cottage Control'; then
   open http://localhost:8787/devices

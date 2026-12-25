@@ -8,7 +8,8 @@ from urllib.request import Request,HTTPRedirectHandler,build_opener
 from zoneinfo import ZoneInfo
 
 CONTROL_ORIGIN = 'http://localhost:8787'
-LOCAL_ONLY = False
+LOCAL_ONLY = True
+PREVIEW_LAMPS = True
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args):return None
@@ -98,17 +99,6 @@ def predictions(key,creds):
 
 cache={}
 locks={k:threading.Lock() for k in STOPS}
-lamp=threading.Lock()
-last={}
-def command(action,creds):
-    global last
-    url=creds[action]
-    if not re.fullmatch(r'https://maker\.ifttt\.com/trigger/[a-zA-Z0-9_%.-]+/with/key/[a-zA-Z0-9_-]+',url):raise ValueError()
-    with lamp:
-        if time.monotonic()-last.get(url,-100)<2:return 429
-        last[url]=time.monotonic()
-        read(url)
-        return 200
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -142,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 device,action=match.groups()
                 if device not in ALLOWED_LIGHTS:return self.send(403,{})
-                if owner and not LOCAL_ONLY and device in creds.get('local_lamps', {}):
+                if owner and PREVIEW_LAMPS and device in creds.get('local_lamps', {}):
                     if action not in ('on', 'off'):return self.send(403,{})
                     from local_lamp import control
                     confirmed=control(creds['local_lamps'][device],action)
@@ -154,16 +144,6 @@ class Handler(BaseHTTPRequestHandler):
                         from local_switch import control
                         confirmed=control(local['devices'][device],local['auth'],action)
                         return self.send(200 if confirmed else 502,{'accepted':confirmed,'confirmed':confirmed})
-                if LOCAL_ONLY or not owner:return self.send(403,{})
-                group=creds.get('lights',{}).get(device,{})
-            elif self.path in ('/pilot/head-lamp/on','/pilot/head-lamp/off'):
-                if LOCAL_ONLY or not ALLOWED_LIGHTS:return self.send(403,{})
-                group=creds
-                action=self.path.split('/')[-1]
-            else:return self.send(403,{})
-            if action not in group:return self.send(403,{})
-            status=command(action,group)
-            return self.send(status,{'accepted':status==200})
         return self.send(403,{})
     def do_GET(self):
         try:self.serve()

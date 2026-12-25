@@ -47,7 +47,7 @@ def prepare(folder, profile, host):
     for name, text in [("compose.yml", compose), ("nginx.conf", nginx)]:
         (release/name).write_text(text.replace("STAGE_HOST", host).replace("stage-auth","live-auth").replace("stage-web","live-web"))
     api = replace(source("pilot/api.py"), "'http://localhost:8787'", repr(origin))
-    api = replace(api, "LOCAL_ONLY = False", "LOCAL_ONLY = True")
+    api = replace(api, "PREVIEW_LAMPS = True", "PREVIEW_LAMPS = False")
     api = replace(api, "ALLOWED_LIGHTS=set("+str(values["LIGHT_IDS"])+")",
                   "ALLOWED_LIGHTS=set("+str(values["SWITCH_IDS"])+")")
     compile(api, "api.py", "exec")

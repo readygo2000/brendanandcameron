@@ -11,10 +11,9 @@ export function ReviewLights({ device, isAdmin }: Props) {
   const { toast } = useToast();
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState("");
-  const single = import.meta.env.VITE_LAMP_TEST === "yes" && device.id === import.meta.env.VITE_PILOT_DEVICE_ID;
   const dim = device.device_type === "Light-Dimmable";
   const enabled = import.meta.env.VITE_LAMP_TEST === "lights" && (dim || device.device_type === "Light-On/Off");
-  if (!(isAdmin || (member && enabled)) || !(enabled || single)) return <span className="text-xs text-muted-foreground">Controls disabled</span>;
+  if (!enabled || !(isAdmin || member)) return <span className="text-xs text-muted-foreground">Controls disabled</span>;
 
   const actions = dim ? ["off", "25", "50", "75", "100"] : ["on", "off"];
   const label = (value: string) => value === "on" ? "On" : value === "off" ? "Off" : value + "%";
@@ -25,7 +24,7 @@ export function ReviewLights({ device, isAdmin }: Props) {
     try {
       const {data: {session}} = await supabase.auth.getSession();
       if (!session) { reason = "Sign in again."; throw Error(); }
-      const path = single ? "/pilot/head-lamp/" : "/pilot/lights/" + device.id + "/";
+      const path = "/pilot/lights/" + device.id + "/";
       const result = await fetch(path + value, {
         method: "POST", headers: {Authorization: "Bearer " + session.access_token},
         redirect: "error", signal: AbortSignal.timeout(15000)
@@ -34,9 +33,9 @@ export function ReviewLights({ device, isAdmin }: Props) {
       if ([401,403].includes(result.status)) reason = "Check your access or sign in again.";
       if (!result.ok) throw Error();
       const reply = await result.json();
-      if (!reply.accepted || (import.meta.env.VITE_COTTAGE_PRODUCTION === "yes" && reply.confirmed !== true)) throw Error();
-      setFeedback(reply.confirmed ? "Last confirmed " + label(value) + " at " + new Date().toLocaleTimeString() : "Sent to IFTTT. State unknown.");
-      toast({title: reply.confirmed ? "Device confirmed the change" : "IFTTT accepted the command", description: device.name + " · " + label(value)});
+      if (!reply.accepted || reply.confirmed !== true) throw Error();
+      setFeedback("Last confirmed " + label(value) + " at " + new Date().toLocaleTimeString());
+      toast({title: "Device confirmed the change", description: device.name + " · " + label(value)});
     } catch {
       setFeedback("Unconfirmed. " + reason);
       toast({title:"Command unconfirmed", description:reason, variant:"destructive"});

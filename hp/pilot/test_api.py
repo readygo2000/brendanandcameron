@@ -4,14 +4,15 @@ from datetime import datetime,timedelta
 import api
 class Pilot(unittest.TestCase):
     @patch('api.read')
-    def test_lamp(self,read):
-        url='https://maker.ifttt.com/trigger/fake/with/key/test'
-        for suffix in ('?x=1','/other'):
-            with self.assertRaises(ValueError):api.command('on',{'on':url+suffix})
+    def test_removed_route(self,read):
+        from unittest.mock import Mock
+        handler = Mock(command='POST', path='/pilot/head-lamp/on',
+                       headers={'Origin': api.CONTROL_ORIGIN})
+        with patch.object(api,'admin',return_value=True), patch.object(api.Path,'read_text',return_value='{}'):
+            api.Handler.serve(handler)
+        handler.send.assert_called_once_with(403,{})
         read.assert_not_called()
-        self.assertEqual(api.command('on',{'on':url}),200)
-        read.assert_called_once_with(url)
-        self.assertEqual(api.command('on',{'on':url}),429)
+
     @patch('api.read')
     def test_access(self,read):
         self.assertFalse(api.admin(''))

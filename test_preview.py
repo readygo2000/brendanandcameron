@@ -82,7 +82,8 @@ class Preview(unittest.TestCase):
         self.assertEqual(api["DIRECTIONS"], {("bus", "123", "22"): "northbound"})
         self.assertEqual(len(api["ALLOWED_LIGHTS"]), 2)
         self.assertEqual(json.loads((hp / "tapo/expected.json").read_text()), self.profile["switches"])
-        self.assertIn("devices-export-2026-01-01_*.csv", (hp / "pilot/extract.py").read_text())
+        self.assertFalse((hp / "pilot/extract.py").exists())
+        self.assertNotIn("command", api)
 
     def test_stale_inventory_cannot_trigger_webhook(self):
         preview.render(self.folder, self.profile, offline=True)

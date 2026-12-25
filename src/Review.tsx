@@ -72,7 +72,7 @@ export default function Review(){
     return ()=>{active=false;clearTimeout(timer);subscription.unsubscribe();window.removeEventListener('focus',check)}
   },[])
   if(access && live) return <MemberAccess.Provider value={access.member}><App user={access.id} key={access.id+String(access.member)}/></MemberAccess.Provider>
-  if(access)return <MemberAccess.Provider value={access.member}><App key={access.id+String(access.member)}/><div className="fixed bottom-20 md:bottom-3 right-3 bg-primary text-primary-foreground text-xs px-3 py-2 rounded-md pointer-events-none z-50">{import.meta.env.VITE_LAMP_TEST === "lights" ? "HP preview · Lights only" : import.meta.env.VITE_LAMP_TEST === "yes" ? "HP preview · Pilot lamp test only" : "HP preview · Read only · Controls off"}</div></MemberAccess.Provider>
+  if(access)return <MemberAccess.Provider value={access.member}><App key={access.id+String(access.member)}/><div className="fixed bottom-20 md:bottom-3 right-3 bg-primary text-primary-foreground text-xs px-3 py-2 rounded-md pointer-events-none z-50">{import.meta.env.VITE_LAMP_TEST === "lights" ? "HP preview · Lights only" : "HP preview · Read only · Controls off"}</div></MemberAccess.Provider>
   return <main className="min-h-screen grid place-items-center bg-background"><section className="bg-card p-8 rounded-xl border max-w-sm space-y-5">
     {!live && <strong className="text-primary text-sm">PRIVATE HP PREVIEW</strong>}<h1 className="text-3xl font-bold">Cottage Control</h1>
     <p role="status">{status}</p>

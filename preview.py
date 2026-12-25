@@ -18,7 +18,7 @@ COMMANDS = {
     "access": "access-hp", "import": "import-hp", "review": "review-hp", "pilot": "pilot-hp",
     "lights": "lights-hp", "tapo": "discover-tapo", "smartlife": "discover-smartlife",
 }
-MODES = {"smartlife": ("scan", "match", "floor", "enroll"), "lights": ("mixed", "local"), "tapo": ("scan", "test-switch")}
+MODES = {"smartlife": ("scan", "match", "floor", "enroll"), "lights": ("enrolled", "local"), "tapo": ("scan", "test-switch")}
 MARKER = re.compile(r"__CC_([A-Z_]+?)__")
 
 
@@ -84,7 +84,6 @@ def settings(c, *, offline=False):
                 LAMPS=lamps, SWITCH_IDS=ids, SWITCH_UUIDS="{"+",".join(ids)+"}", LAMP_IDS=list(lamps.values()), LIGHT_IDS=lights,
                 SWITCH_COUNT=len(ids), LAMP_COUNT=len(lamps), HIDDEN=hidden,
                 EXCLUDED="{" + ",".join(hidden) + "}", DIRECTIONS=directions,
-                URLS=sum(5 if s["dimmer"] else 2 for s in switches) + 2*len(lamps),
                 DATE=datetime.date.fromisoformat(snap["date"]).isoformat(), DIGESTS=hashes,
                 RECORDS=sum(counts.values()), VISIBLE=counts["devices"]-len(hidden),
                 REDACTIONS=snap["redactions"], ACTIONS=snap["actions"],
@@ -132,8 +131,7 @@ def build(dist, action, profile, origin="http://localhost:8787"):
                VITE_SUPABASE_PUBLISHABLE_KEY="COTTAGE_STAGE_ANON_PLACEHOLDER",
                VITE_COTTAGE_PRODUCTION="yes" if action == "production" else "no",
                VITE_PREVIEW_DEVICE_COUNT=str(values["SWITCH_COUNT" if action == "production" else "VISIBLE"]),
-               VITE_PILOT_DEVICE_ID=values["PILOT_ID"] if action == "pilot" else "",
-               VITE_LAMP_TEST={"pilot": "yes", "lights": "lights", "production": "lights"}.get(action, ""))
+               VITE_LAMP_TEST={"lights": "lights", "production": "lights"}.get(action, ""))
     subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "--mode", "review",
                     "--outDir", str(dist)], cwd=ROOT, env=env, check=True)
 

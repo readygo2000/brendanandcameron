@@ -1,0 +1,10 @@
+#!/bin/zsh
+set -euo pipefail
+cd "${0:A:h}"
+[[ -f .profile-ready && -f hp/https/site/index.html ]] || exit 2
+remote='set -eu; test "$(hostname -s)" = __CC_HOST__; cd ~/cottage-stage/hp; test -f ../.private-preview; test -f google/client.env; umask 077;'
+release=$(ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote mktemp -d https.XXXXXXXX")
+[[ $release =~ '^https\.[a-zA-Z0-9]{8}$' ]] || exit 2
+COPYFILE_DISABLE=1 tar --no-xattrs -C hp/https -cf - compose.yml nginx.conf site run.sh |
+  ssh -o StrictHostKeyChecking=yes __CC_HOST__ "$remote tar -xf - -C $release"
+ssh -t -o StrictHostKeyChecking=yes __CC_HOST__ "$remote bash $release/run.sh $release"

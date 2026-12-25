@@ -15,7 +15,11 @@ export default function Review(){
       const current = ++sequence
       clearTimeout(timer)
       try {
-        if(location.hostname!=='localhost') return location.replace('http://localhost:8787/auth')
+        const expectedOrigin = import.meta.env.VITE_SUPABASE_URL
+        if (location.origin !== expectedOrigin) {
+          if (expectedOrigin === 'http://localhost:8787') return location.replace(expectedOrigin+'/auth')
+          return deny('Unexpected staging address.')
+        }
         const {data:{session}, error}=await auth.getSession()
         if (!active || current !== sequence) return
         if(error || !session) return deny('Sign in with your Google account.')

@@ -113,3 +113,11 @@ For a new, empty, remotely managed tunnel, select Docker in Cloudflare. Run `bas
 The script pulls the official cloudflared image, uses its resolved digest and runs a persistent non-root container on a dedicated Docker bridge. It stores the token under `/etc/cottage-tunnel` on the server. No host ports are published. Check the tunnel status in Cloudflare. To stop it persistently, run `sudo docker update --restart=no cottage-tunnel && sudo docker stop cottage-tunnel` on the server.
 
 This step adds no routes. Existing remote tunnel routes would take effect when it connects, so use a fresh tunnel. Leave the private web preview isolated. Test with a fixed HTTP status route before deploying a separate HTTPS origin. Run `bash tunnel/test.sh` for offline checks.
+
+### Read-only HTTPS staging
+
+Keep the tunnel on its fixed test response during installation. Add the exact HTTPS origin and its `/auth/v1/callback` URL to the existing Google web client. Preserve the localhost entries. Use the verified lighting preview and tunnel networks as prerequisites. From the Mac run `python3 -B preview.py https stage.example.org` with your staging hostname.
+
+The separate `cottage-https` Compose project runs a second copy of the same Auth version against the existing preview database. It shares the preview's signing secret and account records, so sign-in and logout can affect sessions. New signups are disabled. The staging UI checks the owner profile. The read API retains the preview's database access policies. Device commands, favorites writes and transit function calls are blocked. No host port is published.
+
+Wait for the origin checks to pass. Only then change the staging tunnel route to `http://stage-web:8080`, preserving the original Host and forwarded protocol. Test Google sign-in, read access, sign-out and denial of unauthorized access before any production changes. To take staging offline, return its route to `http_status:204` and stop the two staging services. Keep the main domain and existing SSH preview separate.

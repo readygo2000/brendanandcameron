@@ -14,7 +14,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 TABLES = set("devices automations device_options guide_sections transit_guide transit_stops app_settings".split())
 COMMANDS = {
-    "stage": "stage-hp", "google": "google-hp", "admin": "admin-hp",
+    "https": "https-hp", "stage": "stage-hp", "google": "google-hp", "admin": "admin-hp",
     "access": "access-hp", "import": "import-hp", "review": "review-hp", "pilot": "pilot-hp",
     "lights": "lights-hp", "tapo": "discover-tapo", "smartlife": "discover-smartlife",
 }
@@ -116,9 +116,19 @@ def render(folder, profile, *, offline=False):
     (folder/"hp/tapo/expected.json").write_text(json.dumps(profile["switches"]))
 
 
-def build(dist, action, profile):
+def https_origin(folder, host):
+    require(isinstance(host, str) and len(host) <= 253 and
+            re.fullmatch(r"stage\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host),
+            "staging hostname (stage.example.com)")
+    for name in ("nginx.conf", "compose.yml", "run.sh"):
+        file = folder / "hp" / "https" / name
+        file.write_text(file.read_text().replace("STAGE_HOST", host))
+    return "https://" + host
+
+
+def build(dist, action, profile, origin="http://localhost:8787"):
     values = settings(profile, offline=True)
-    env = dict(os.environ, VITE_SUPABASE_URL="http://localhost:8787",
+    env = dict(os.environ, VITE_SUPABASE_URL=origin,
                VITE_SUPABASE_PUBLISHABLE_KEY="COTTAGE_STAGE_ANON_PLACEHOLDER",
                VITE_PREVIEW_DEVICE_COUNT=str(values["VISIBLE"]),
                VITE_PILOT_DEVICE_ID=values["PILOT_ID"] if action == "pilot" else "",
@@ -135,7 +145,7 @@ def main():
     args = parser.parse_args()
     if args.example and args.action != "check":
         parser.error("Examples support offline checks only")
-    if args.mode and args.mode not in MODES.get(args.action, ()):
+    if args.action != "https" and args.mode and args.mode not in MODES.get(args.action, ()):
         parser.error("Unsupported action mode")
     os.umask(0o077)
     source = ROOT / ("household.example.json" if args.example else "household.local.json")
@@ -148,18 +158,23 @@ def main():
         try:
             profile = json.loads(source.read_text(), object_pairs_hook=unique)
             render(folder, profile, offline=args.example)
+            if args.action == "https":
+                origin = https_origin(folder, args.mode)
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             parser.error(str(exc) if str(exc).startswith("Check ") else "Invalid household profile")
         if args.action == "check":
             print("Preview profile and templates validated offline.")
             return
-        if args.action in ("stage", "review", "pilot", "lights"):
+        if args.action in ("stage", "review", "pilot", "lights", "https"):
             subprocess.run([sys.executable, "-B", "bootstrap.py", "--check"], cwd=ROOT, check=True)
             base = "" if args.action == "stage" else "hp/" + args.action
-            build(folder/base/"dist", args.action, profile)
+            if args.action == "https":
+                build(folder/base/"site", args.action, profile, origin)
+            else:
+                build(folder/base/"dist", args.action, profile)
         (folder / ".profile-ready").touch()
         cmd = ["zsh", COMMANDS[args.action] + ".zsh"]
-        if args.mode:
+        if args.mode and args.action != "https":
             cmd.append(args.mode)
         raise SystemExit(subprocess.call(cmd, cwd=folder))
 

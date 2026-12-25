@@ -42,6 +42,21 @@ class Preview(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 preview.settings({**self.profile, field: value}, offline=True)
 
+    def test_https_staging(self):
+        preview.render(self.folder, self.profile, offline=True)
+        for invalid in (None, "example.com", "stage.example.com:443", "stage.example.com/path",
+                        "stage.example.com; echo unsafe", "stage.-bad.example.com", "stage.example.com\n"):
+            with self.assertRaises(ValueError):
+                preview.https_origin(self.folder, invalid)
+        self.assertEqual(preview.https_origin(self.folder, "stage.example.org"), "https://stage.example.org")
+        stage = self.folder / "hp/https"
+        config = (stage / "compose.yml").read_text()
+        self.assertIn("https://stage.example.org/auth/v1/callback", config)
+        self.assertNotIn("ports:", config)
+        self.assertNotIn("localhost:8787", config)
+        self.assertNotIn("STAGE_HOST", (stage / "nginx.conf").read_text())
+        self.assertIn("localhost", (self.folder / "hp/lights/nginx.conf").read_text())
+
     def test_duplicate_keys(self):
         with self.assertRaises(ValueError):
             json.loads('{"host":"one","host":"two"}', object_pairs_hook=preview.unique)

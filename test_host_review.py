@@ -69,3 +69,39 @@ class Review(unittest.TestCase):
         self.assertNotIn('192.0.2', out.getvalue())
         self.assertNotIn('UNVERIFIED', out.getvalue())
         self.assertIn('Anonymous schema usage|f', out.getvalue())
+
+    def test_alias_and_public_output(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from subprocess import CompletedProcess
+        def fake(cmd, **kwargs):
+            self.assertEqual(cmd[0], 'curl')
+            self.assertNotIn('-L',cmd)
+            url = cmd[-1]
+            if '/authorize' in url:
+                data = '302|https://accounts.google.com/o?state=private&redirect_uri=https://wrong.invalid/auth/v1/callback||'
+            elif url.endswith('/'):
+                data = "200||no-store|frame-ancestors 'none'"
+            else:
+                data = ('401' if url.endswith(('devices','cta-arrivals')) else '403')+'|||'
+            return CompletedProcess(cmd,0,stdout=data)
+        out = StringIO()
+        args = ['review-host.py','testhost','--production','example.org','--via','testhost-remote']
+        with patch('sys.argv',args), patch('subprocess.call',return_value=0) as ssh, patch('subprocess.run',side_effect=fake), redirect_stdout(out), self.assertRaises(SystemExit):
+            runpy.run_path('review-host.py',run_name='__main__')
+        cmd = ssh.call_args.args[0]
+        self.assertEqual(cmd[-2], 'testhost-remote')
+        self.assertEqual(shlex.split(cmd[-1])[-2:], ['testhost','--production'])
+        self.assertEqual(out.getvalue().count('PASS'),5)
+        self.assertIn('REVIEW unexpected OAuth',out.getvalue())
+        self.assertNotIn('private',out.getvalue())
+
+    def test_live_database(self):
+        def fake(*args,sql):
+            self.assertTrue(sql.strip().startswith('BEGIN READ ONLY;'))
+            self.assertTrue(sql.strip().endswith('ROLLBACK;'))
+            self.assertIn('cottage_review.live_devices',sql)
+            self.assertIn('cottage_review.guest_list()',sql)
+            self.assertNotIn('COMMIT;',sql)
+        with patch.dict(self.env,query=fake):
+            self.code['database'](True)

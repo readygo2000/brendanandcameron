@@ -73,12 +73,12 @@ def updates():
             f'Reboot requested: {Path("/var/run/reboot-required").exists()}')
 
 
-def containers():
+def containers(project='cottage-stage'):
     fmt = '{{.Name}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.NetworkMode}}|{{json .NetworkSettings.Ports}}'
     ids = query('sudo', '-n', 'docker', 'ps', '-aq', '--filter',
-                'label=com.docker.compose.project=cottage-stage').split()
+                ('name=^/cottage-tunnel$' if project=='tunnel' else 'label=com.docker.compose.project='+project)).split()
     if not ids:
-        return 'UNVERIFIED (no preview containers found)'
+        return 'UNVERIFIED (no matching containers found)'
     rows = []
     for line in query('sudo', '-n', 'docker', 'inspect', '--format', fmt, *ids).splitlines():
         name, state, health, mode, ports = line.split('|')
@@ -113,15 +113,93 @@ ROLLBACK;
 """
 
 
-def database():
+LIVE_SQL = """
+SELECT 'Anonymous guest RPC grants (expected 0)',count(*) FROM pg_proc
+ WHERE pronamespace='cottage_review'::regnamespace AND proname IN ('guest_list','manage_guest','claim_guest','live_favorite')
+ AND has_function_privilege('anon',oid,'EXECUTE');
+SELECT 'Private schema anonymous / authenticated usage (expected f/f)',
+ has_schema_privilege('anon','cottage_private','USAGE'),has_schema_privilege('authenticated','cottage_private','USAGE');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub = '00000000-0000-4000-8000-000000000000';
+SELECT 'Unapproved production profiles / switches / favorites (expected 0/0/0)',
+ (SELECT count(*) FROM cottage_review.app_profiles),(SELECT count(*) FROM cottage_review.live_devices),
+ (SELECT count(*) FROM cottage_review.live_favorites);
+DO $check$
+BEGIN
+ PERFORM * FROM cottage_review.guest_list();
+ RAISE EXCEPTION 'Unexpected guest list access';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$check$;
+SELECT 'Unapproved guest list denied';
+"""
+
+
+def database(live=False):
     return query('sudo', '-n', 'docker', 'exec', '-i', 'cottage-stage-db-1',
-                 'psql', '-XqAtw', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres', sql=SQL)
+                 'psql', '-XqAtw', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres', sql=SQL.replace('SET LOCAL ROLE authenticated;', LIVE_SQL) if live else SQL)
+
+
+def public_checks(host):
+    from urllib.parse import urlsplit, parse_qs
+
+    def check(path, expected):
+        # curl uses macOS's certificate store. Never follow redirects or print cookies/state.
+        info = query('curl', '-q', '-sS', '--max-time', '12', '--proto', '=https',
+                     '-o', '/dev/null', '-w', '%{http_code}|%{redirect_url}|%header{cache-control}|%header{content-security-policy}',
+                     'https://' + host + path)
+        status, location, cache, policy = info.split('|', 3)
+        if int(status) not in expected:
+            return 'REVIEW HTTP ' + str(int(status))
+        if path == '/':
+            if 'no-store' not in cache.lower() or "frame-ancestors 'none'" not in policy:
+                return 'REVIEW missing no-store or framing protection'
+        if path.startswith('/auth/v1/authorize'):
+            url = urlsplit(location)
+            if url.scheme != 'https' or url.netloc != 'accounts.google.com' or parse_qs(url.query).get('redirect_uri') != ['https://'+host+'/auth/v1/callback']:
+                return 'REVIEW unexpected OAuth destination'
+        return 'PASS HTTP ' + str(int(status))
+
+    for name, path, expected in [
+        ('HTTPS and page headers', '/', (200,)),
+        ('Google redirect and callback', '/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2F'+host+'%2Fauth', (302,303,307)),
+        ('Anonymous device read denied', '/rest/v1/devices', (401,)),
+        ('Anonymous transit read denied', '/functions/v1/cta-arrivals', (401,)),
+        ('Automation route denied', '/rest/v1/automations', (403,)),
+        ('Guest list GET denied', '/rest/v1/rpc/guest_list', (403,)),
+    ]:
+        section(name, lambda: check(path, expected))
+
+
+def backup_status():
+    files = query('sudo','-n','find','/var/backups/cottage','-maxdepth','1','-type','f',
+                  '-name','*.tar.gz.age','-size','+0c','-mmin','-2160','-print')
+    return 'Recent encrypted archive present' if files else 'REVIEW no recent archive'
+
+
+def runtime():
+    hp = Path.home()/'cottage-stage/hp'
+    release = (hp/'.live-release').read_text().strip()
+    if not re.fullmatch(r'live\.[a-zA-Z0-9]{8}',release):
+        raise ValueError()
+    base = hp/release
+    for name in ('cta.json','client.env','switches.json'):
+        item = base/'private'/name
+        if item.is_symlink() or not item.is_file() or item.stat().st_uid != os.getuid() or item.stat().st_mode & 0o077:
+            return 'REVIEW private file permissions'
+    if set(json.loads((base/'private/cta.json').read_text())) != {'bus','rail'}:
+        return 'REVIEW unexpected service settings'
+    if 'LOCAL_ONLY = True' not in (base/'api.py').read_text().splitlines():
+        return 'REVIEW local-only lighting flag missing'
+    return 'Private files owner-only, CTA keys isolated, local-only lighting configured'
+
 
 
 def review():
+    live = sys.argv[2:] == ['--production']
     if 'SSH_CONNECTION' not in os.environ or query('hostname', '-s') != sys.argv[1]:
         sys.exit('Unexpected host. Stopped before sudo.')
-    print('Host verified. Read-only preview review.', flush=True)
+    print('Host verified. Read-only review.', flush=True)
     subprocess.run(['sudo', '-v'], check=True)
     section('Firewall', firewall)
     section('Listening sockets', listeners)
@@ -130,17 +208,34 @@ def review():
     for timer in ('apt-daily.timer', 'apt-daily-upgrade.timer'):
         section(timer, lambda: query('systemctl', 'is-active', timer))
     section('Preview containers', containers)
-    section('Database (t = true, f = false)', database)
-    print('End of review. Router forwarding and public reachability are outside this check.')
+    if live:
+        for project in ('cottage-live', 'cottage-https', 'tunnel'):
+            section(project, lambda: containers(project))
+        section('Live configuration', runtime)
+        section('Backup schedule', lambda: query('systemctl','is-active','cottage-backup.timer'))
+        section('Backup freshness', backup_status)
+    section('Database (t = true, f = false)', lambda: database(live))
+    print('End of review. Router forwarding was not checked.')
 
 
 if __name__ == '__main__':
     if '__file__' not in globals():  # Remote python -c invocation
         review()
         sys.exit(0)
-    if len(sys.argv) != 2 or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', sys.argv[1]):
+    via = None
+    if len(sys.argv) >= 4 and sys.argv[-2] == '--via':
+        via = sys.argv[-1]
+        if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', via):
+            sys.exit('Invalid SSH alias')
+        sys.argv = sys.argv[:-2]
+    live = len(sys.argv) == 4 and sys.argv[2] == '--production'
+    if (not live and len(sys.argv) != 2) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', sys.argv[1]):
         sys.exit('Supply the existing SSH alias matching the server short hostname.')
+    if live:
+        if len(sys.argv[3]) > 253 or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', sys.argv[3]):
+            sys.exit('Use the bare production hostname.')
+        public_checks(sys.argv[3])
     source = Path(__file__).read_text()
     sys.exit(subprocess.call(['ssh', '-t', '-o', 'StrictHostKeyChecking=yes',
                               '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=8',
-                              sys.argv[1], 'python3 -I -B -c ' + shlex.quote(source) + ' ' + sys.argv[1]]))
+                              via or sys.argv[1], 'python3 -I -B -c ' + shlex.quote(source) + ' ' + sys.argv[1] + (' --production' if live else '')]))

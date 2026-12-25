@@ -23,6 +23,23 @@ def admin(token):
             and isinstance(result[0], dict) and set(result[0]) == {'approved'}
             and result[0]['approved'] is True)
 
+def member_allowed(token, method, path, origin):
+    if not re.fullmatch(r'Bearer [A-Za-z0-9._-]{20,8000}', token):
+        return False
+    headers = {'Authorization':token, 'Accept-Profile':'cottage_review'}
+    if method == 'GET' and urlsplit(path).path == '/functions/v1/cta-arrivals':
+        rows = json.loads(read('http://rest:3000/app_profiles?select=access_tier', headers))
+        return rows in ([{'access_tier':'guest'}], [{'access_tier':'household'}])
+    if method != 'POST' or origin != 'http://localhost:8787':
+        return False
+    match = re.fullmatch(r'/pilot/lights/([0-9a-f-]{36})/(on|off|25|50|75|100)', path)
+    if not match or match[1] not in ALLOWED_LIGHTS:
+        return False
+    target = match[1]
+    rows = json.loads(read('http://rest:3000/member_switches?select=id&id=eq.' + target, headers))
+    return rows == [{'id':target}]
+
+
 DIRECTIONS={}  # household stops
 ALLOWED_LIGHTS=set()  # household lights
 STOPS=set(DIRECTIONS)
@@ -102,7 +119,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def serve(self):
         if self.path=='/health' and self.command=='GET':return self.send(200,{})
-        if not admin(self.headers.get('Authorization','')):return self.send(403,{})
+        token = self.headers.get('Authorization','')
+        owner = admin(token)
+        if not owner and not member_allowed(token, self.command, self.path, self.headers.get('Origin')):
+            return self.send(403,{})
         creds=json.loads(Path('/run/pilot.json').read_text())
         url=urlsplit(self.path)
         if self.command=='GET' and url.path=='/functions/v1/cta-arrivals':
@@ -119,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 device,action=match.groups()
                 if device not in ALLOWED_LIGHTS:return self.send(403,{})
-                if device in creds.get('local_lamps', {}):
+                if owner and device in creds.get('local_lamps', {}):
                     if action not in ('on', 'off'):return self.send(403,{})
                     from local_lamp import control
                     confirmed=control(creds['local_lamps'][device],action)
@@ -131,6 +151,7 @@ class Handler(BaseHTTPRequestHandler):
                         from local_switch import control
                         confirmed=control(local['devices'][device],local['auth'],action)
                         return self.send(200 if confirmed else 502,{'accepted':confirmed,'confirmed':confirmed})
+                if not owner:return self.send(403,{})
                 group=creds.get('lights',{}).get(device,{})
             elif self.path in ('/pilot/head-lamp/on','/pilot/head-lamp/off'):
                 if not ALLOWED_LIGHTS:return self.send(403,{})

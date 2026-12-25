@@ -86,3 +86,17 @@ The live lighting container reads a separate owner-only configuration at `hp/lig
 ## License
 
 Cottage Control is available under the [MIT License](LICENSE).
+
+### Household and guest access in the private lighting preview
+
+After deploying the lights stage, have the person sign in with Google through the private preview. Sign-in alone grants no access. From the management computer run `python3 -B preview.py access`, enter their verified email when prompted and review the details before typing `APPLY`. Choose one operation.
+
+- `household` enables ongoing access without administrator privileges.
+- `guest` requires a future expiration with an explicit UTC offset. Repeat the operation to change the end time.
+- `revoke` removes the membership. Server checks apply on the next request. The person can refresh or select **Check access again** after approval.
+
+Both roles can use the dashboard, guide and transit, operate approved local switches outside the master bedroom and bathroom, and add or remove their own device favorites. They cannot change device definitions, use legacy webhooks, configure automations or administer users. Review shared guide content before granting access. The preview still requires a private tunnel.
+
+Garage operation is deferred until a separate integration is reviewed and tested. The intended policy includes operation by approved, unexpired guests, with no device configuration privileges. Garage commands are unavailable today.
+
+Run `bash tests/member-access.sh` from the repository to exercise the views with synthetic users and devices in an isolated PostgreSQL instance. It installs a temporary copy of PGlite and uses the example profile.

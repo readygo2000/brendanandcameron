@@ -9,6 +9,18 @@ interface DeviceFavorite {
   created_at: string;
 }
 
+async function saveFavorite(target: string, wanted: boolean) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Sign in required");
+  const result = await fetch("/rest/v1/rpc/set_device_favorite", {
+    method: "POST", redirect: "error",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+    body: JSON.stringify({ target, wanted }),
+  });
+  if (!result.ok) throw new Error("Could not update favorite");
+  return { error: null };
+}
+
 export function useDeviceFavorites(userId: string | undefined) {
   const [favorites, setFavorites] = useState<DeviceFavorite[]>([]);
   const [favoriteDeviceIds, setFavoriteDeviceIds] = useState<Set<string>>(new Set());
@@ -58,7 +70,9 @@ export function useDeviceFavorites(userId: string | undefined) {
     }
 
     try {
-      const { error } = await supabase
+      const { error } = import.meta.env.MODE === "review" && import.meta.env.VITE_LAMP_TEST === "lights"
+        ? await saveFavorite(deviceId, true)
+        : await supabase
         .from('user_device_favorites')
         .insert({ user_id: userId, device_id: deviceId });
 
@@ -81,7 +95,9 @@ export function useDeviceFavorites(userId: string | undefined) {
     if (!userId) return { success: false, error: 'Not authenticated' };
 
     try {
-      const { error } = await supabase
+      const { error } = import.meta.env.MODE === "review" && import.meta.env.VITE_LAMP_TEST === "lights"
+        ? await saveFavorite(deviceId, false)
+        : await supabase
         .from('user_device_favorites')
         .delete()
         .eq('user_id', userId)

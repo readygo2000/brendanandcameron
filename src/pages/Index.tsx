@@ -1,3 +1,4 @@
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +37,7 @@ interface Device {
 }
 
 const Index = () => {
+  const member = useMemberAccess();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -376,7 +378,7 @@ const Index = () => {
               {isPreviewMode ? 'New User Preview' : firstName ? `Welcome, ${firstName}` : 'Dashboard'}
             </h1>
           </div>
-          {!isPreviewMode && (
+          {!member && !isPreviewMode && (
             <Button
               variant={isReorderMode ? "default" : "outline"}
               size="sm"

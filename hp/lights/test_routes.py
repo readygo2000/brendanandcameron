@@ -49,9 +49,29 @@ with patch.object(api,'ALLOWED_LIGHTS',set(devices)|set(lamps)),patch.object(api
     api.Handler.serve(h)
     assert h.send.call_args.args[0]==403
     auth.return_value=False
+    fetch.return_value=b'[]'
     h.headers['Origin']='http://localhost:8787'
     api.Handler.serve(h)
     assert h.send.call_args.args[0]==403
-    assert fetch.call_count==8
+    # An authenticated non-owner must have a matching membership row.
+    assert fetch.call_count==9 and 'member_switches?' in fetch.call_args.args[0]
     assert control.call_count==43
+    control.return_value=True
+    target=valid.split('/')[3]
+    fetch.return_value=json.dumps([{'id':target}]).encode()
+    api.Handler.serve(h)
+    h.send.assert_called_with(200,{'accepted':True,'confirmed':True})
+    assert control.call_count==44
+    with patch.object(api,'command') as webhook:
+        for lamp in lamps:
+            h.path=f'/pilot/lights/{lamp}/on'
+            fetch.return_value=json.dumps([{'id':lamp}]).encode()
+            api.Handler.serve(h)
+            h.send.assert_called_with(403,{})
+        webhook.assert_not_called()
+    h.headers.pop('Authorization')
+    h.path=valid
+    api.Handler.serve(h)
+    h.send.assert_called_with(403,{})
+    assert control.call_count==44
 print('8 lamp and 42 Tapo routes, failed confirmation and denial checks passed')

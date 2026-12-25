@@ -1,3 +1,4 @@
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -6,12 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 type Props = { device: { id: string; name: string; device_type?: string | null }; isAdmin: boolean };
 
 export function ReviewLights({ device, isAdmin }: Props) {
+  const member = useMemberAccess();
   const { toast } = useToast();
   const [busy, setBusy] = useState("");
   const single = import.meta.env.VITE_LAMP_TEST === "yes" && device.id === import.meta.env.VITE_PILOT_DEVICE_ID;
   const dim = device.device_type === "Light-Dimmable";
   const enabled = import.meta.env.VITE_LAMP_TEST === "lights" && (dim || device.device_type === "Light-On/Off");
-  if (!isAdmin || !(enabled || single)) return <span className="text-xs text-muted-foreground">Controls disabled</span>;
+  if (!(isAdmin || (member && enabled)) || !(enabled || single)) return <span className="text-xs text-muted-foreground">Controls disabled</span>;
 
   const actions = dim ? ["off", "25", "50", "75", "100"] : ["on", "off"];
   const label = (value: string) => value === "on" ? "On" : value === "off" ? "Off" : value + "%";

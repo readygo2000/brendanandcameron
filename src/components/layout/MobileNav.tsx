@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { useLocation, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, 
@@ -33,6 +35,7 @@ const secondaryNavItems = [
 ];
 
 export function MobileNav() {
+  const member = useMemberAccess();
   const location = useLocation();
   const navigate = useNavigate();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -42,7 +45,7 @@ export function MobileNav() {
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md safe-area-bottom">
       <div className="flex items-stretch justify-around">
-        {primaryNavItems.map((item) => {
+        {primaryNavItems.filter(item => !member || item.path !== "/help").map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <button
@@ -72,7 +75,7 @@ export function MobileNav() {
         })}
 
         {/* More Menu */}
-        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+        {member ? <button className="text-sm font-semibold" onClick={() => supabase.auth.signOut({scope:"local"})}>Sign out</button> : <Popover open={moreOpen} onOpenChange={setMoreOpen}>
           <PopoverTrigger asChild>
             <button
               className={cn(
@@ -126,7 +129,7 @@ export function MobileNav() {
               })}
             </div>
           </PopoverContent>
-        </Popover>
+        </Popover>}
       </div>
     </nav>
   );

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 TABLES = set("devices automations device_options guide_sections transit_guide transit_stops app_settings".split())
 COMMANDS = {
     "stage": "stage-hp", "google": "google-hp", "admin": "admin-hp",
-    "import": "import-hp", "review": "review-hp", "pilot": "pilot-hp",
+    "access": "access-hp", "import": "import-hp", "review": "review-hp", "pilot": "pilot-hp",
     "lights": "lights-hp", "tapo": "discover-tapo", "smartlife": "discover-smartlife",
 }
 MODES = {"smartlife": ("scan", "match", "floor", "enroll"), "lights": ("mixed", "local"), "tapo": ("scan", "test-switch")}
@@ -81,7 +81,7 @@ def settings(c, *, offline=False):
     return dict(HOST=c["host"], ADMIN=c["admin"], ADDRESS=str(ip), NETWORK=str(ip.network),
                 INTERFACE=c["interface"], PILOT=c["pilot"], PILOT_ID=lamps[c["pilot"]],
                 PROBE=c["probe"], PROBE_ID=lamps[c["probe"]], TEST_SWITCH=c["test_switch"],
-                LAMPS=lamps, SWITCH_IDS=ids, LAMP_IDS=list(lamps.values()), LIGHT_IDS=lights,
+                LAMPS=lamps, SWITCH_IDS=ids, SWITCH_UUIDS="{"+",".join(ids)+"}", LAMP_IDS=list(lamps.values()), LIGHT_IDS=lights,
                 SWITCH_COUNT=len(ids), LAMP_COUNT=len(lamps), HIDDEN=hidden,
                 EXCLUDED="{" + ",".join(hidden) + "}", DIRECTIONS=directions,
                 URLS=sum(5 if s["dimmer"] else 2 for s in switches) + 2*len(lamps),

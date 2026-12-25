@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,9 +16,12 @@ import Transit from "./pages/Transit";
 import Help from "./pages/Help";
 import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
 
-const App = () => (
+
+const App = () => {
+  const [queryClient] = useState(() => new QueryClient());
+  const member = useMemberAccess();
+  return (
   <QueryClientProvider client={queryClient}>
     <PreviewModeProvider>
       <TooltipProvider>
@@ -27,11 +32,11 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/devices" element={<Devices />} />
-            <Route path="/automations" element={<Automations />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/automations" element={member ? <Devices /> : <Automations />} />
+            <Route path="/settings" element={member ? <Devices /> : <Settings />} />
             <Route path="/guide" element={<Guide />} />
             <Route path="/transit" element={<Transit />} />
-            <Route path="/help" element={<Help />} />
+            <Route path="/help" element={member ? <Devices /> : <Help />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
@@ -40,5 +45,6 @@ const App = () => (
     </PreviewModeProvider>
   </QueryClientProvider>
 );
+};
 
 export default App;

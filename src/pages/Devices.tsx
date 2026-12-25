@@ -1,3 +1,4 @@
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,6 +69,7 @@ export default function Devices() {
   const [selectedType, setSelectedType] = useState<string>("");
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const member = useMemberAccess();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deviceToEdit, setDeviceToEdit] = useState<DbDevice | null>(null);
@@ -238,10 +240,10 @@ export default function Devices() {
             Devices
           </h1>
           <div className="flex gap-2 shrink-0">
-            <Button variant="outline" size="sm" onClick={() => setActionHistoryOpen(true)} className="h-8 px-2 sm:px-3">
+            {!member && <Button variant="outline" size="sm" onClick={() => setActionHistoryOpen(true)} className="h-8 px-2 sm:px-3">
               <History className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">History</span>
-            </Button>
+            </Button>}
             {isAdmin && (
               <Button size="sm" onClick={() => setAddDialogOpen(true)} className="h-8 px-2 sm:px-3">
                 <Plus className="h-4 w-4 sm:mr-1" />

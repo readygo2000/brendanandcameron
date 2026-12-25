@@ -1,3 +1,4 @@
+import { useMemberAccess } from "@/contexts/MemberAccess";
 import { ReactNode, useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { 
@@ -42,6 +43,7 @@ const navItems = [
 ];
 
 export function AppLayout({ children }: AppLayoutProps) {
+  const member = useMemberAccess();
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -160,7 +162,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
               {/* Navigation */}
               <nav className="flex-1 space-y-1 px-2 py-4 bg-sidebar overflow-y-auto scrollbar-thin">
-                {navItems.map((item) => {
+                {navItems.filter(item => !member || !["/help","/automations","/settings"].includes(item.path)).map((item) => {
                   const isActive = location.pathname === item.path;
                   return (
                     <NavButton key={item.path} item={item} isActive={isActive} />

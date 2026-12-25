@@ -28,7 +28,7 @@ def main():
             sys.exit("Existing node_modules preserved. Use --check or run npm ci --ignore-scripts yourself.")
         run("npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit")
     run(sys.executable, "-B", "preview.py", "--example")
-    run(sys.executable, "-B", "-m", "unittest", "test_preview", "test_lamps")
+    run(sys.executable, "-B", "-m", "unittest", "test_preview", "test_lamps", "test_production")
     run(sys.executable, "-B", "-m", "unittest", "discover", "-s", "hp/pilot")
     run(sys.executable, "-B", "hp/lights/test_routes.py")
     run("node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit")

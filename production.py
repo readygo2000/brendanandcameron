@@ -1,4 +1,6 @@
-"""Render and check the future HTTPS release locally. Only explicit preflight contacts the HP."""
+"""Render and check the future HTTPS release locally. Preflight and install contact the HP."""
+import io
+import tarfile
 import os
 import subprocess
 import argparse
@@ -52,6 +54,8 @@ def prepare(folder, profile, host):
     (release/"api.py").write_text(api)
     (release/"local_switch.py").write_text(source("lights/local_switch.py"))
     (release/"access.sql").write_text("BEGIN;\n"+source("review/views.sql")+"\n"+source("production/guests.sql")+"\nCOMMIT;\n")
+    for name in ("install.sh", "preflight.sh", "configure.py", "verify.py"):
+        (release/name).write_text(source("production/"+name).replace("LIVE_HOST", host))
     return release
 
 
@@ -64,19 +68,35 @@ def rehearsal(release):
     (release/"rehearse.sql").write_text(body+"ROLLBACK;\n")
 
 
-def preflight(release, server):
+def archive(release, files):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        for name in files:
+            tar.add(release/name, arcname=name)
+    return data.getvalue()
+
+
+def transfer(release, server, *, install=False):
     ssh = ["ssh", "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", server]
     remote = ('set -eu; test "$(hostname -s)" = '+server+
               '; cd ~/cottage-stage/hp; test -f ../.private-preview; umask 077; ')
-    name = subprocess.check_output(ssh+[remote+"mktemp -d check.XXXXXXXX"], text=True).strip()
-    preview.require(re.fullmatch(r"check\.[a-zA-Z0-9]{8}", name), "remote check directory")
+    prefix = "live" if install else "check"
+    script = "install.sh" if install else "preflight.sh"
+    files = ["compose.yml", script]
+    if install:
+        files.extend(["api.py", "local_switch.py", "nginx.conf", "site", "configure.py", "verify.py", "access.sql"])
+    else:
+        files.append("rehearse.sql")
+    data = archive(release, files)
+    name = subprocess.check_output(ssh+[remote+f"mktemp -d {prefix}.XXXXXXXX"], text=True).strip()
+    preview.require(re.fullmatch(prefix+r"\.[a-zA-Z0-9]{8}", name), "remote release directory")
     try:
-        data = subprocess.check_output(["tar","-cf","-","compose.yml","rehearse.sql","preflight.sh"],
-                                       cwd=release, env=dict(os.environ,COPYFILE_DISABLE="1"))
-        subprocess.run(ssh+[remote+"tar -xf - -C "+name], input=data, check=True)
-        subprocess.run(ssh[:1]+["-t"]+ssh[1:]+[remote+f"bash {name}/preflight.sh {name}"], check=True)
+        subprocess.run(ssh+[remote+"tar -xzf - -C "+name], input=data, check=True)
+        subprocess.run(ssh[:1]+["-t"]+ssh[1:]+[remote+f"bash {name}/{script} {name}"], check=True)
     finally:
-        subprocess.run(ssh+[remote+"rm -rf -- "+name], check=False)
+        # A live release can be mounted even if SSH disconnected before confirmation.
+        if not install:
+            subprocess.run(ssh+[remote+"rm -rf -- "+name], check=False)
 
 
 if __name__ == "__main__":
@@ -85,24 +105,26 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", metavar="HOST")
     mode.add_argument("--preflight", metavar="HOST")
+    mode.add_argument("--install", metavar="HOST", help="Install privately on the HP, leaving public routing unchanged")
     args = parser.parse_args()
-    host = args.check or args.preflight
-    path = preview.ROOT/("household.local.json" if args.preflight else "household.example.json")
-    if args.preflight:
+    host = args.check or args.preflight or args.install
+    path = preview.ROOT/("household.local.json" if not args.check else "household.example.json")
+    if not args.check:
         preview.require(not path.is_symlink() and path.stat().st_uid == os.getuid()
                         and not path.stat().st_mode & 0o077, "private household profile")
     profile = json.loads(path.read_text(), object_pairs_hook=preview.unique)
     values = preview.settings(profile, offline=bool(args.check))
     with tempfile.TemporaryDirectory() as tmp:
         release = prepare(Path(tmp), profile, host)
-        script = release/"preflight.sh"
-        script.write_bytes((Path(tmp)/"hp/production/preflight.sh").read_bytes())
-        subprocess.run(["bash","-n",str(script)],check=True)
+        for script in ("preflight.sh","install.sh"):
+            subprocess.run(["bash","-n",str(release/script)],check=True)
         rehearsal(release)
         preview.build(release/"site", "production", profile, "https://"+host)
         js = "".join(f.read_text() for f in (release/"site/assets").glob("*.js"))
         preview.require("https://"+host in js and "COTTAGE_STAGE_ANON_PLACEHOLDER" in js
                         and "manage_guest" in js and "PRIVATE HP PREVIEW" not in js, "production bundle")
         print("Offline build passed. Google callback https://"+host+"/auth/v1/callback", flush=True)
-        if args.preflight:
-            preflight(release, values["HOST"])
+        if not args.check:
+            transfer(release, values["HOST"])
+        if args.install:
+            transfer(release, values["HOST"], install=True)

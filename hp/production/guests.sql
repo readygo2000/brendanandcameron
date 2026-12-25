@@ -84,3 +84,19 @@ END;
 $$;
 REVOKE ALL ON FUNCTION cottage_review.live_favorite(uuid,boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION cottage_review.live_favorite(uuid,boolean) TO authenticated;
+
+DO $verify$
+DECLARE uid uuid;
+BEGIN
+ SELECT id INTO STRICT uid FROM auth.users WHERE lower(email)='__CC_ADMIN__';
+ PERFORM set_config('request.jwt.claim.sub',uid::text,true);
+ SET LOCAL ROLE authenticated;
+ IF (SELECT count(*) FROM cottage_review.live_devices)<>__CC_SWITCH_COUNT__ THEN
+   RAISE EXCEPTION 'Production switch count mismatch';
+ END IF;
+ PERFORM * FROM cottage_review.guest_list();
+ PERFORM set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ IF EXISTS (SELECT FROM cottage_review.live_devices) THEN RAISE EXCEPTION 'Unapproved access'; END IF;
+ RESET ROLE;
+END;
+$verify$;

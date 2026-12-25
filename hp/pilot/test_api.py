@@ -67,4 +67,33 @@ class Pilot(unittest.TestCase):
         with self.assertRaises(ValueError):api.predictions(bus,creds)
         read.return_value=b'{"bustime-response":{"error":[{"msg":"No service scheduled"}]}}'
         self.assertEqual(api.predictions(bus,creds)['arrivals'],[])
+    @patch('api.read')
+    def test_empty_bus_response(self, read):
+        key = ('bus','59','126')
+        errors = [{'msg':'No arrival times'}]
+        read.return_value = json.dumps({'bustime-response':{'error':errors}})
+        self.assertEqual(api.predictions(key, {'bus':'fake'})['arrivals'], [])
+        errors.append({'msg':'Unexpected private provider text'})
+        read.return_value = json.dumps({'bustime-response':{'error':errors}})
+        with self.assertRaisesRegex(api.FeedError, '^bus provider error$'):
+            api.predictions(key, {'bus':'fake'})
+
+    @patch('api.read')
+    def test_only_fresh_predictions_survive(self, read):
+        key = ('bus','59','126')
+        self.enterContext(patch.dict(api.DIRECTIONS, {key:'eastbound'}))
+        now = datetime(2026, 1, 6, 12, tzinfo=api.ZoneInfo('America/Chicago'))
+        self.enterContext(patch('api.time.time', return_value=now.timestamp()))
+        good = dict(rtdir='Eastbound', des='Loop', prdtm='20260106 12:05', tmstmp='20260106 12:00')
+        for stamp, reason in [('20260106 11:56', 'freshness'), ('20260106 12:02', 'freshness'),
+                              ('bad', 'invalid prediction timestamp')]:
+            with self.subTest(stamp=stamp):
+                bad = dict(good, tmstmp=stamp)
+                read.return_value = json.dumps({'bustime-response':{'prd':[bad,good,bad]}})
+                arrivals = api.predictions(key, {'bus':'fake'})['arrivals']
+                self.assertEqual([item['minutesAway'] for item in arrivals], [5])
+                read.return_value = json.dumps({'bustime-response':{'prd':[bad]}})
+                with self.assertRaisesRegex(api.FeedError, reason):
+                    api.predictions(key, {'bus':'fake'})
+
 if __name__=='__main__':unittest.main()

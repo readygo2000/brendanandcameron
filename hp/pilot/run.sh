@@ -54,6 +54,8 @@ for stop in sorted(api.STOPS):
         continue
     try:
         print(len(api.predictions(stop,keys)['arrivals']),'live predictions')
+    except api.FeedError as exc:
+        print('feed unavailable', str(exc))
     except Exception as exc:
         print('feed unavailable',type(exc).__name__)
 CHECK

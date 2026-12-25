@@ -28,6 +28,10 @@ ALLOWED_LIGHTS=set()  # household lights
 STOPS=set(DIRECTIONS)
 def stamp(s):
     return datetime.fromisoformat(s).replace(tzinfo=ZoneInfo('America/Chicago')).timestamp()
+class FeedError(ValueError):
+    """Only fixed diagnostic labels, never provider text or request URLs."""
+
+
 def predictions(key,creds):
     kind,stop,route=key
     bus=kind=='bus'
@@ -41,9 +45,13 @@ def predictions(key,creds):
     data=raw['bustime-response' if bus else 'ctatt']
     if bus:
         for e in data.get('error') or []:
-            if 'no service scheduled' not in e['msg'].lower() and 'no predictions' not in e['msg'].lower():raise ValueError()
-    elif str(data['errCd'])!='0':raise ValueError()
+            message = e['msg'].lower().strip().rstrip('.')
+            if (message != 'no arrival times' and 'no service scheduled' not in message
+                    and 'no predictions' not in message):
+                raise FeedError('bus provider error')
+    elif str(data['errCd'])!='0':raise FeedError('rail provider error')
     out=[]
+    discarded = None
     for r in data.get('prd' if bus else 'eta') or []:
         if bus:
             if r.get('typ','A')!='A' or r['rtdir'].lower()!=DIRECTIONS[key]:continue
@@ -52,11 +60,20 @@ def predictions(key,creds):
         else:
             if str(r.get('isSch'))!='0' or str(r.get('isFlt'))=='1':continue
             at=r['arrT']; updated=r['prdt']; dest=r['destNm']; delayed=str(r.get('isDly'))=='1'; due=str(r.get('isApp'))=='1'
-        if not -90<=now-stamp(updated)<=180:raise ValueError()
-        seconds=stamp(at)-now
+        try:
+            age = now - stamp(updated)
+            seconds = stamp(at) - now
+        except (ValueError, TypeError, OverflowError):
+            discarded = 'invalid prediction timestamp'
+            continue
+        if not -90 <= age <= 180:
+            discarded = 'prediction update outside freshness window'
+            continue
         if seconds < -60:continue
         out.append(dict(arrivalTime=at,minutesAway=0 if due else max(0,math.floor(seconds/60+.5)),destination=dest,route=route,
           routeDirection=r.get('rtdir',r.get('stpDe')),isDelayed=delayed,isApproaching=due,vehicleId=r.get('vid',r.get('rn'))))
+    if discarded and not out:
+        raise FeedError(discarded)
     return dict(arrivals=out[:3],timestamp=datetime.now(timezone.utc).isoformat())
 
 cache={}

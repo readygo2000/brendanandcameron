@@ -105,3 +105,11 @@ These items are deferred and do not block the rest of the migration.
 
 - [ ] **Garage door control (myQ).** Continue using the myQ app. When work resumes, identify the opener motor's manufacturer and model separately from the add-on hub. Check supported local control options and get approval for any additional costs before proceeding. Keep garage commands disabled until safety and access checks pass. Approved guests may operate the door only during their access window and may never change its configuration.
 - [ ] **Local lamp control.** Resume Smart Life and GHome enrollment separately. Verify each outlet and its state before retiring its webhook.
+
+### Optional Cloudflare connector
+
+For a new, empty, remotely managed tunnel, select Docker in Cloudflare. Run `bash tunnel/connect.sh HOST` on the management Mac, using the existing trusted SSH alias matching the server hostname. Paste the token or single-line Docker command only at the hidden prompt. Keep the token out of chat, Git and terminal commands.
+
+The script pulls the official cloudflared image, uses its resolved digest and runs a persistent non-root container on a dedicated Docker bridge. It stores the token under `/etc/cottage-tunnel` on the server. No host ports are published. Check the tunnel status in Cloudflare. To stop it persistently, run `sudo docker update --restart=no cottage-tunnel && sudo docker stop cottage-tunnel` on the server.
+
+This step adds no routes. Existing remote tunnel routes would take effect when it connects, so use a fresh tunnel. Leave the private web preview isolated. Test with a fixed HTTP status route before deploying a separate HTTPS origin. Run `bash tunnel/test.sh` for offline checks.

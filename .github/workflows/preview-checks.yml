@@ -20,5 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check locked npm dependencies for high and critical advisories
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
       - run: python3 -B bootstrap.py
       - run: docker build -t cottage-lights:test hp/lights

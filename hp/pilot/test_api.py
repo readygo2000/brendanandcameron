@@ -21,6 +21,35 @@ class Pilot(unittest.TestCase):
         read.return_value=b'[{"approved":true}]'
         self.assertTrue(api.admin('Bearer '+'a'*80))
     @patch('api.read')
+    def test_admin_requires_one_explicit_approval(self, read):
+        token = 'Bearer ' + 'a' * 80
+        for result in (None, {}, [None], [{}], [{'approved': False}], [{'approved': 1}],
+                       [{'approved': 'true'}], [{'approved': True, 'extra': 0}],
+                       [{'approved': True}, {'approved': True}]):
+            with self.subTest(result=result):
+                read.return_value = json.dumps(result).encode()
+                self.assertFalse(api.admin(token))
+        read.assert_called_with('http://rest:3000/profiles?select=approved',
+                                {'Authorization': token, 'Accept-Profile': 'cottage_review'})
+
+    @patch('api.read')
+    def test_no_device_config_access_without_approval(self, read):
+        from unittest.mock import Mock
+        handler = Mock(command='POST', path='/pilot/head-lamp/on',
+                       headers={'Authorization': 'Bearer ' + 'a' * 80,
+                                'Origin': 'http://localhost:8787'})
+        handler.serve = lambda: api.Handler.serve(handler)
+        with patch.object(api.Path, 'read_text') as config:
+            read.return_value = b'[]'
+            api.Handler.do_POST(handler)
+            handler.send.assert_called_once_with(403, {})
+            handler.send.reset_mock()
+            read.side_effect = TimeoutError()
+            api.Handler.do_POST(handler)
+            handler.send.assert_called_once_with(502, {'error': 'Service unavailable'})
+            config.assert_not_called()
+
+    @patch('api.read')
     def test_transit(self,read):
         now=datetime.now(api.ZoneInfo('America/Chicago'))
         future=now+timedelta(minutes=6)

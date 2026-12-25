@@ -18,7 +18,10 @@ def read(url,headers=None):
 def admin(token):
     if not re.fullmatch(r'Bearer [A-Za-z0-9._-]{20,8000}',token):return False
     result=json.loads(read('http://rest:3000/profiles?select=approved',{'Authorization':token,'Accept-Profile':'cottage_review'}))
-    return result==[{'approved':True}]
+    # Only the single approved boolean projected by the admin view is valid.
+    return (isinstance(result, list) and len(result) == 1
+            and isinstance(result[0], dict) and set(result[0]) == {'approved'}
+            and result[0]['approved'] is True)
 
 DIRECTIONS={}  # household stops
 ALLOWED_LIGHTS=set()  # household lights

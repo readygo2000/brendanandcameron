@@ -34,6 +34,8 @@ await db.query("insert into auth.identities values ($1,'google',$2)",[id(n),JSON
 }
 for(const t of ['transit_guide','transit_stops','device_options','user_settings','user_shortcuts','user_transit_favorites','user_guide_favorites'])await db.exec('create table '+t+'(user_id uuid)');
 for(let n=0;n<2;n++)await db.exec('begin;'+view+'commit;');
+await db.exec(fs.readFileSync(process.argv[4],'utf8'));
+assert.equal((await db.query("select to_regclass('cottage_private.invites') as table_name")).rows[0].table_name,null);
 const grant=(n,t,until=null)=>db.query('select cottage_private.set_access($1,$2,$3)',[user(n),t,until]);
 const as=async n=>db.exec("reset role;set request.jwt.claim.sub='"+id(n)+"'; set role authenticated;");
 const count=async table=>(await db.query('select count(*) from cottage_review.'+table)).rows[0].count;

@@ -66,3 +66,7 @@ supabase/.temp/
 /household*.json
 !/household.example.json
 /hp/tapo/expected.json
+
+# Private recovery material
+*.age
+/recovery.key

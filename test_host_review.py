@@ -105,3 +105,31 @@ class Review(unittest.TestCase):
             self.assertNotIn('COMMIT;',sql)
         with patch.dict(self.env,query=fake):
             self.code['database'](True)
+
+    def test_scoped_ipv6(self):
+        for addr in ('[fd00::1%eth0]', '[fd00::1]%eth0', 'fd00::1%eth0'):
+            self.assertEqual(self.code['scope'](addr), 'v6-interface')
+
+    def test_partial_listener_output(self):
+        rows = 'tcp LISTEN 0 10 *:22 *:*\nunexpected private-data'
+        table = 'header\n0: 0100007F:22D3 00000000:0000 0A\n'
+        with patch.dict(self.env, query=lambda *args: rows), patch('pathlib.Path.read_text',return_value=table):
+            result = self.code['listeners']()
+        self.assertIn('tcp all 22',result)
+        self.assertIn('tcp v4-loopback 8915',result)
+        self.assertIn('skipped 1',result)
+        self.assertNotIn('private-data',result)
+
+    def test_follow_up(self):
+        args = ['review-host.py','testhost','--follow-up','--via','testhost-remote']
+        with patch('sys.argv',args), patch('subprocess.call',return_value=0) as ssh, self.assertRaises(SystemExit):
+            runpy.run_path('review-host.py',run_name='__main__')
+        cmd = ssh.call_args.args[0]
+        self.assertEqual(shlex.split(cmd[-1])[-2:], ['testhost','--follow-up'])
+        def fake(*args):
+            return {'hostname':'testhost','ss':'tcp LISTEN 0 10 *:22 *:*',
+                    'apt':'example/noble-security 1.2 amd64'}[args[0]]
+        with patch.dict(self.env,query=fake), patch.dict('os.environ',SSH_CONNECTION='test'), patch('sys.argv',args[:3]), patch('subprocess.run') as run, patch('builtins.print'):
+            self.code['review']()
+            run.assert_not_called()
+            self.assertIn('Security packages: example',self.code['updates']())

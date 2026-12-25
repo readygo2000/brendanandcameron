@@ -25,20 +25,52 @@ def section(name, check):
 
 
 def scope(addr):
-    if addr in ('*', ''):
+    # ss can place the interface suffix inside or outside IPv6 brackets.
+    addr = addr.split('%', 1)[0].strip('[]')
+    if addr == '*':
         return 'all'
-    ip = ipaddress.ip_address(addr.strip('[]').split('%')[0])
+    ip = ipaddress.ip_address(addr)
     return 'v%d-%s' % (ip.version, 'loopback' if ip.is_loopback else
                        'all' if ip.is_unspecified else 'interface')
 
 
 def listeners():
     ports = set()
-    for line in query('ss', '-H', '-lntu').splitlines():
+    warnings = []
+    try:
+        lines = query('ss', '-H', '-lntu').splitlines()
+    except (OSError, subprocess.SubprocessError):
+        lines = []
+    missed = 0
+    for line in lines:
         fields = line.split()
-        host, port = fields[4].rsplit(':', 1)
-        ports.add((fields[0], scope(host), int(port)))
-    return '\n'.join(f'{proto} {binding} {port}' for proto, binding, port in sorted(ports))
+        try:
+            host, port = fields[4].rsplit(':', 1)
+            if fields[0] not in ('tcp', 'udp') or not 0 <= int(port) <= 65535:
+                raise ValueError()
+            ports.add((fields[0], scope(host), int(port)))
+        except (IndexError, ValueError):
+            missed += 1
+    if missed or not lines:
+        warnings.append(f'ss skipped {missed} rows' if lines else 'ss returned no usable output')
+        # Linux stores each 32-bit address word in native byte order.
+        for table in ('tcp','tcp6','udp','udp6'):
+            proto = table[:3]
+            try:
+                for row in (Path('/proc/net')/table).read_text().splitlines()[1:]:
+                    fields = row.split()
+                    if fields[3] != ('0A' if proto == 'tcp' else '07'):
+                        continue
+                    raw, port = fields[1].split(':')
+                    packed = b''.join(int(raw[i:i+8],16).to_bytes(4,sys.byteorder)
+                                      for i in range(0,len(raw),8))
+                    ports.add((proto,scope(str(ipaddress.ip_address(packed))),int(port,16)))
+            except (OSError, IndexError, ValueError, OverflowError):
+                warnings.append('UNVERIFIED /proc/net/' + table)
+        warnings.append('Supplemented with Linux socket tables')
+    if not ports:
+        warnings.append('UNVERIFIED no listeners found')
+    return '\n'.join(warnings + [f'{proto} {binding} {port}' for proto,binding,port in sorted(ports)])
 
 
 def firewall():
@@ -68,9 +100,12 @@ def ssh_policy():
 def updates():
     lines = query('apt', 'list', '--upgradable').splitlines()
     packages = [line for line in lines if '/' in line]
-    security = sum('-security' in line.split()[0] for line in packages)
-    return (f'Cached APT list only: {len(packages)} upgradable, {security} security-labelled\n'
-            f'Reboot requested: {Path("/var/run/reboot-required").exists()}')
+    security = [line.split()[0].split('/',1)[0] for line in packages
+                if '-security' in line.split()[0]]
+    names = [name if re.fullmatch(r'[a-z0-9][a-z0-9.+:-]*',name) else 'unknown' for name in security]
+    return (f'Cached APT list only: {len(packages)} upgradable, {len(security)} security-labelled\n'
+            + ('Security packages: '+', '.join(names)+'\n' if names else '')
+            + f'Reboot requested: {Path("/var/run/reboot-required").exists()}')
 
 
 def containers(project='cottage-stage'):
@@ -200,6 +235,10 @@ def review():
     if 'SSH_CONNECTION' not in os.environ or query('hostname', '-s') != sys.argv[1]:
         sys.exit('Unexpected host. Stopped before sudo.')
     print('Host verified. Read-only review.', flush=True)
+    if sys.argv[2:] == ['--follow-up']:
+        section('Listening sockets', listeners)
+        section('Updates', updates)
+        return
     subprocess.run(['sudo', '-v'], check=True)
     section('Firewall', firewall)
     section('Listening sockets', listeners)
@@ -229,7 +268,8 @@ if __name__ == '__main__':
             sys.exit('Invalid SSH alias')
         sys.argv = sys.argv[:-2]
     live = len(sys.argv) == 4 and sys.argv[2] == '--production'
-    if (not live and len(sys.argv) != 2) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', sys.argv[1]):
+    follow = sys.argv[2:] == ['--follow-up']
+    if (not live and not follow and len(sys.argv) != 2) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', sys.argv[1]):
         sys.exit('Supply the existing SSH alias matching the server short hostname.')
     if live:
         if len(sys.argv[3]) > 253 or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', sys.argv[3]):
@@ -238,4 +278,4 @@ if __name__ == '__main__':
     source = Path(__file__).read_text()
     sys.exit(subprocess.call(['ssh', '-t', '-o', 'StrictHostKeyChecking=yes',
                               '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=8',
-                              via or sys.argv[1], 'python3 -I -B -c ' + shlex.quote(source) + ' ' + sys.argv[1] + (' --production' if live else '')]))
+                              via or sys.argv[1], 'python3 -I -B -c ' + shlex.quote(source) + ' ' + sys.argv[1] + (' --production' if live else ' --follow-up' if follow else '')]))

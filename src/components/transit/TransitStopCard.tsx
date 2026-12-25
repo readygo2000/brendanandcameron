@@ -188,7 +188,7 @@ export function TransitStopCard({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <Button
+              {!(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes") && <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
@@ -199,7 +199,7 @@ export function TransitStopCard({
                   "h-4 w-4",
                   isFavorite ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"
                 )} />
-              </Button>
+              </Button>}
               <Button
                 variant="ghost"
                 size="icon"

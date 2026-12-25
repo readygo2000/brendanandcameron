@@ -32,7 +32,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function Transit() {
-  const { loading: authLoading, isAdmin, session } = useAuth();
+  const { loading: authLoading, isAdmin: admin, session } = useAuth();
+  const isAdmin = admin && !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes");
   const { stops, isLoading, createStop, updateStop, deleteStop } = useTransitStops();
   const { 
     isFavorite, 

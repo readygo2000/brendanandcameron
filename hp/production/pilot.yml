@@ -1,0 +1,22 @@
+  live-pilot:
+    networks: [backend]
+    mem_limit: 192m
+    pids_limit: 96
+    image: cottage-lights:1
+    entrypoint: []
+    command: ["python","-B","/api.py"]
+    restart: unless-stopped
+    user: "${PILOT_USER:?missing uid}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./api.py:/api.py:ro
+      - ./local_switch.py:/local_switch.py:ro
+      - ./private/switches.json:/run/switches.json:ro
+      - ./private/cta.json:/run/pilot.json:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health',timeout=3)"]
+      interval: 6s
+      timeout: 5s
+      retries: 6

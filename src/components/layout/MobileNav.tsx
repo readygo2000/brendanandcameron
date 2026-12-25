@@ -45,7 +45,7 @@ export function MobileNav() {
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md safe-area-bottom">
       <div className="flex items-stretch justify-around">
-        {primaryNavItems.filter(item => !member || item.path !== "/help").map((item) => {
+        {primaryNavItems.filter(item => (!member && !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes")) || item.path !== "/help").map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <button
@@ -106,7 +106,7 @@ export function MobileNav() {
             sideOffset={8}
           >
             <div className="space-y-1">
-              {secondaryNavItems.map((item) => {
+              {secondaryNavItems.filter(item => !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes") || item.path === "/settings").map((item) => {
                 const isActive = location.pathname === item.path;
                 return (
                   <button
@@ -128,6 +128,7 @@ export function MobileNav() {
                 );
               })}
             </div>
+            {import.meta.env.VITE_COTTAGE_PRODUCTION === "yes" && <button className="p-3" onClick={() => supabase.auth.signOut({scope:"local"})}>Sign out</button>}
           </PopoverContent>
         </Popover>}
       </div>

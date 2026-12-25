@@ -26,3 +26,6 @@ jobs:
       - run: docker build -t cottage-lights:test hp/lights
       - run: bash test-preview-web.sh
       - run: bash tests/https-proxy.sh
+      - run: bash tests/member-access.sh
+      - run: python3 -B production.py --check example.org
+      - run: bash tests/production-proxy.sh

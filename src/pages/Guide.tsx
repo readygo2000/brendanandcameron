@@ -29,7 +29,8 @@ interface GuideSection {
 }
 
 export default function Guide() {
-  const { loading: authLoading, isAdmin, session } = useAuth();
+  const { loading: authLoading, isAdmin: admin, session } = useAuth();
+  const isAdmin = admin && !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();

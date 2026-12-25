@@ -7,6 +7,9 @@ from urllib.parse import urlsplit,parse_qs,urlencode
 from urllib.request import Request,HTTPRedirectHandler,build_opener
 from zoneinfo import ZoneInfo
 
+CONTROL_ORIGIN = 'http://localhost:8787'
+LOCAL_ONLY = False
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args):return None
 
@@ -30,7 +33,7 @@ def member_allowed(token, method, path, origin):
     if method == 'GET' and urlsplit(path).path == '/functions/v1/cta-arrivals':
         rows = json.loads(read('http://rest:3000/app_profiles?select=access_tier', headers))
         return rows in ([{'access_tier':'guest'}], [{'access_tier':'household'}])
-    if method != 'POST' or origin != 'http://localhost:8787':
+    if method != 'POST' or origin != CONTROL_ORIGIN:
         return False
     match = re.fullmatch(r'/pilot/lights/([0-9a-f-]{36})/(on|off|25|50|75|100)', path)
     if not match or match[1] not in ALLOWED_LIGHTS:
@@ -134,12 +137,12 @@ class Handler(BaseHTTPRequestHandler):
                 if key not in cache or time.monotonic()-cache[key][0]>=25:
                     cache[key]=(time.monotonic(),predictions(key,creds))
                 return self.send(200,cache[key][1])
-        if self.command=='POST' and self.headers.get('Origin')=='http://localhost:8787':
+        if self.command=='POST' and self.headers.get('Origin')==CONTROL_ORIGIN:
             match=re.fullmatch(r'/pilot/lights/([0-9a-f-]{36})/(on|off|25|50|75|100)', self.path)
             if match:
                 device,action=match.groups()
                 if device not in ALLOWED_LIGHTS:return self.send(403,{})
-                if owner and device in creds.get('local_lamps', {}):
+                if owner and not LOCAL_ONLY and device in creds.get('local_lamps', {}):
                     if action not in ('on', 'off'):return self.send(403,{})
                     from local_lamp import control
                     confirmed=control(creds['local_lamps'][device],action)
@@ -151,10 +154,10 @@ class Handler(BaseHTTPRequestHandler):
                         from local_switch import control
                         confirmed=control(local['devices'][device],local['auth'],action)
                         return self.send(200 if confirmed else 502,{'accepted':confirmed,'confirmed':confirmed})
-                if not owner:return self.send(403,{})
+                if LOCAL_ONLY or not owner:return self.send(403,{})
                 group=creds.get('lights',{}).get(device,{})
             elif self.path in ('/pilot/head-lamp/on','/pilot/head-lamp/off'):
-                if not ALLOWED_LIGHTS:return self.send(403,{})
+                if LOCAL_ONLY or not ALLOWED_LIGHTS:return self.send(403,{})
                 group=creds
                 action=self.path.split('/')[-1]
             else:return self.send(403,{})

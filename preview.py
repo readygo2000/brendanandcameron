@@ -130,9 +130,10 @@ def build(dist, action, profile, origin="http://localhost:8787"):
     values = settings(profile, offline=True)
     env = dict(os.environ, VITE_SUPABASE_URL=origin,
                VITE_SUPABASE_PUBLISHABLE_KEY="COTTAGE_STAGE_ANON_PLACEHOLDER",
-               VITE_PREVIEW_DEVICE_COUNT=str(values["VISIBLE"]),
+               VITE_COTTAGE_PRODUCTION="yes" if action == "production" else "no",
+               VITE_PREVIEW_DEVICE_COUNT=str(values["SWITCH_COUNT" if action == "production" else "VISIBLE"]),
                VITE_PILOT_DEVICE_ID=values["PILOT_ID"] if action == "pilot" else "",
-               VITE_LAMP_TEST={"pilot": "yes", "lights": "lights"}.get(action, ""))
+               VITE_LAMP_TEST={"pilot": "yes", "lights": "lights", "production": "lights"}.get(action, ""))
     subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "--mode", "review",
                     "--outDir", str(dist)], cwd=ROOT, env=env, check=True)
 

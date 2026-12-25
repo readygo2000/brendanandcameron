@@ -10,4 +10,4 @@ from pathlib import Path
 preview.render(Path(sys.argv[1]), json.loads(Path("household.example.json").read_text()), offline=True)
 PY
 npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund --no-package-lock @electric-sql/pglite@0.3.14
-node "$tmp/member-access.mjs" "$tmp/fixture/hp/review/views.sql"
+node "$tmp/member-access.mjs" "$tmp/fixture/hp/review/views.sql" "$tmp/fixture/hp/production/guests.sql"

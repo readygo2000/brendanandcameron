@@ -113,7 +113,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <TooltipProvider>
-      <PreviewModeBanner />
+      {!(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes") && <PreviewModeBanner />}
       <div className={cn("min-h-screen bg-background memphis-dots", isPreviewMode && "pt-10")}>
         {/* Desktop Sidebar */}
         {!isMobile && (
@@ -138,7 +138,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                       Cottage Control
                     </h1>
                     <p className="text-[10px] text-sidebar-foreground/60 tracking-wide">
-                      Automation Center
+                      {import.meta.env.VITE_COTTAGE_PRODUCTION === "yes" ? "Home" : "Automation Center"}
                     </p>
                   </div>
                 )}
@@ -162,7 +162,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
               {/* Navigation */}
               <nav className="flex-1 space-y-1 px-2 py-4 bg-sidebar overflow-y-auto scrollbar-thin">
-                {navItems.filter(item => !member || !["/help","/automations","/settings"].includes(item.path)).map((item) => {
+                {navItems.filter(item => !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes" && ["/automations","/help"].includes(item.path))).filter(item => !member || !["/help","/automations","/settings"].includes(item.path)).map((item) => {
                   const isActive = location.pathname === item.path;
                   return (
                     <NavButton key={item.path} item={item} isActive={isActive} />

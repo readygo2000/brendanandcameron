@@ -171,7 +171,7 @@ export function GuideSectionCard({
       <CardHeader className="flex flex-row items-start justify-between space-y-0 py-2 px-3">
         <div className="flex items-start gap-1.5 min-w-0">
           {/* Favorite reorder controls - only for non-admin users */}
-          {!isAdmin && isFavorite && (
+          {!isAdmin && import.meta.env.VITE_COTTAGE_PRODUCTION !== "yes" && isFavorite && (
             <div className="flex flex-col shrink-0 -my-0.5">
               <Button
                 variant="ghost"
@@ -201,7 +201,7 @@ export function GuideSectionCard({
 
         <div className="flex items-center gap-1">
           {/* Favorite star button - only for non-admin users */}
-          {!isAdmin && (
+          {!isAdmin && !(import.meta.env.VITE_COTTAGE_PRODUCTION === "yes") && (
             <Button
               variant="ghost"
               size="icon"
